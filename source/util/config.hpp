@@ -32,6 +32,7 @@ struct Config : kit_settings::Settings
     bool cpu_boost = true;             // Developer › CPU boost while installing (util/cpu_boost)
     std::string start_tab = "home";   // tab shown at start-up (main.xml order: START_TABS)
     bool intro = true;                 // the loading screen stays 2 s at start-up (activity/loading_activity.hpp)
+    bool redraw_on_demand = true;      // the screen is drawn when something changed (and once a second), not every frame (main.cpp)
     std::string library_view = "grid";         // the Library's games: "grid" (covers) or "list" (Ⓨ switches)
 
     bool        notices_others   = true;   // the other Boréale homebrews' notices in the bell, counted on it
