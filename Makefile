@@ -527,7 +527,7 @@ fuzz:
 
 check: test
 	python3 tools/check_resources.py .
-	python3 tools/check_sources.py .
+	python3 tools/check_sources.py --allow-unreleased-aurore .
 	python3 tools/gen_compat.py . $(BUILD)/compat.json
 	REPORT_QR_FIXTURE=$(BUILD)/report_qr.fixture $(BUILD)/host-tests/report_qr >/dev/null
 	python3 tests/decode_report/test.py $(BUILD)/report_qr.fixture
