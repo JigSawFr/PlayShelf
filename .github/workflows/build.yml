@@ -91,8 +91,10 @@ jobs:
         run: |
           python3 tools/check_web_params.py .
           node --test tests/web_page/*.test.js
+      # main may follow a commit of Aurore; a release pull request (release-please's
+      # branch) must follow a vX.Y.Z tag, so the version can be tried before it merges.
       - name: Sources
-        run: python3 tools/check_sources.py .
+        run: python3 tools/check_sources.py ${{ !startsWith(github.head_ref, 'release-please--') && '--allow-unreleased-aurore' || '' }} .
       - name: compat.json
         run: python3 tools/gen_compat.py . build/compat.json
       - name: Logs of the suites

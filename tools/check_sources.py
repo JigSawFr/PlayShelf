@@ -11,11 +11,13 @@ Errors:
 - an include going up the layers: ui/, view/ and util/ (the kit's and the
   app's) never include activity/ or tab/; a flow of action/ includes only
   the screens it opens itself, listed below with why;
-- library/aurore pointing at a commit that is no `vX.Y.Z` tag of Aurore (an
-  app follows a release, never a commit of main). Skipped, with a note, when
-  the tags cannot be listed (no network);
+- library/aurore pointing at a commit that is no `vX.Y.Z` tag of Aurore (a
+  release of the app follows a release of Aurore; main may follow a commit).
+  Skipped, with a note, when the tags cannot be listed (no network). With
+  --allow-unreleased-aurore (CI, except on release-please's pull request, and
+  `make check`) it is a warning;
 
-Usage: tools/check_sources.py [repo-root]
+Usage: tools/check_sources.py [--allow-unreleased-aurore] [repo-root]
 """
 import glob
 import os
@@ -23,7 +25,9 @@ import re
 import subprocess
 import sys
 
-ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+ALLOW_UNRELEASED_AURORE = "--allow-unreleased-aurore" in sys.argv[1:]
+ROOT = ARGS[0] if ARGS else "."
 errors = []
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
@@ -120,8 +124,12 @@ def check_aurore_tag():
         return
     release = re.compile(r"^refs/tags/v\d+\.\d+\.\d+(\^\{\})?$")
     if not any(line.split()[0] == sha for line in tags.stdout.splitlines() if release.match(line.split()[1])):
-        errors.append(f"library/aurore points at {sha[:12]}, which is no vX.Y.Z tag of Aurore: "
-                      "an app follows a release of Aurore, never a commit of main")
+        message = (f"library/aurore points at {sha[:12]}, which is no vX.Y.Z tag of Aurore: "
+                   "a release of the app follows a release of Aurore")
+        if ALLOW_UNRELEASED_AURORE:
+            print("WARNING:", message, "(allowed here, a release pull request needs a tag)")
+        else:
+            errors.append(message)
 
 
 check_aurore_tag()
