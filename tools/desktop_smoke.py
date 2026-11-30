@@ -97,6 +97,8 @@ env.setdefault("PLAYSHELF_SIM_NOW", "1791475200")
 env.setdefault("TZ", "UTC")
 # The focus highlight without its moving glow (ui/cadran_frame.cpp).
 env.setdefault("PLAYSHELF_SIM_STILL_FOCUS", "1")
+# And no Christmas decor, whatever the date of the run.
+env.setdefault("PLAYSHELF_SIM_NO_FESTIVE", "1")
 env["PLAYSHELF_SIM_FOCUS_LOG"] = "1"     # each line focused, by its words (go_to())
 # Aurore writes there, on every loop, its number and whether the screen has
 # settled (AURORE_SETTLE_FILE, a build with AURORE_DEV_TOOLS): pause() waits

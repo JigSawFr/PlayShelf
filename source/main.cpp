@@ -50,6 +50,7 @@
 #include "tab/home_tab.hpp"
 #include "tab/library_tab.hpp"
 #include "tab/preferences_tab.hpp"
+#include "ui/festive_overlay.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/cpu_boost.hpp"
@@ -394,6 +395,11 @@ int main(int argc, char* argv[])
         return EXIT_FAILURE;
     }
     startup_mark(StartupStep_Borealis);
+
+    // From 1 to 28 December: the garland and the firs over the screens, and
+    // a greeting on the 24th to 26th (boreale-kit). Not in the simulator's
+    // comparing screenshots, which must not change with the date.
+    if (!sim_env_flag("PLAYSHELF_SIM_NO_FESTIVE")) ui::festive_install();
 
     // Aurore starts Cadran itself: the preferences' language (in init()), then
     // their font and theme, the palettes after the design boards, the text

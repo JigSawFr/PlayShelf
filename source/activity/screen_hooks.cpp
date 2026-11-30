@@ -172,7 +172,8 @@ void install_screen_hooks()
 
     // What the kit's own flows ask (ui/app_hooks.hpp).
     ui::app_hooks::Hooks& a = ui::app_hooks::get();
-    a.make_help_tab = []() -> aurore::View* { return new HelpTab(); };
+    // The hook is boreale-kit's name for "the screen of the developer switches".
+    a.make_dev_tab = []() -> aurore::View* { return new HelpTab(); };
     a.mode_changed = []() { frame_stats_flow::apply(); };
     a.open_notices = []() { NoticesActivity::open(); };
     a.update_checked = [](const update::Result& r) { updates_for_all::check(r); };
