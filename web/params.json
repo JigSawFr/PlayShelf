@@ -44,6 +44,7 @@
   {"name": "hold_loading", "group": "capture", "type": "bool"},
   {"name": "cadran_noglow", "group": "capture", "type": "bool"},
   {"name": "stats", "group": "capture", "type": "text", "panel": false},
+  {"name": "no_festive", "group": "capture", "type": "bool", "panel": false},
   {"name": "cut_text", "group": "capture", "type": "text", "panel": false},
   {"name": "focus_log", "group": "capture", "type": "bool", "panel": false}
  ],
