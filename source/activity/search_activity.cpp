@@ -154,6 +154,7 @@ void SearchActivity::rebuild()
             const library::TitleState st = library::state_of(t, h.pick.data->fetch.catalog, *installed);
             auto*                     cell = new aurore::DetailCell();
             cell->setText(t.name);
+            cell->setOpens(true);   // opens the game's page
             std::string servers;
             for (const std::string& s : h.servers) servers += (servers.empty() ? "" : ", ") + s;
             std::string detail = st.base ? "playshelf/library/installed"_i18n : library_flow::size_text(t.size);

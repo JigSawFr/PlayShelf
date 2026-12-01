@@ -51,8 +51,8 @@
             <aurore:DetailCell id="hp_dev_crypto_bench" title="Encryption benchmark"/>
             <aurore:DetailCell id="hp_dev_clear_cache" title="@i18n/playshelf/dev/clear_cache"/>
             <aurore:DetailCell id="hp_dev_clear_logs" title="@i18n/playshelf/dev/clear_logs"/>
-            <aurore:DetailCell id="hp_dev_report" title="@i18n/playshelf/dev/report"/>
-            <aurore:DetailCell id="hp_dev_build" title="@i18n/playshelf/dev_build/open"/>
+            <aurore:DetailCell id="hp_dev_report" title="@i18n/playshelf/dev/report" opens="true"/>
+            <aurore:DetailCell id="hp_dev_build" title="@i18n/playshelf/dev_build/open" opens="true"/>
             <aurore:DetailCell id="hp_dev_install" title="@i18n/playshelf/install/from_url"/>
             <aurore:DetailCell id="hp_dev_compress" title="Compress an installed game"/>
 
