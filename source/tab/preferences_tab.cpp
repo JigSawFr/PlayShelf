@@ -19,6 +19,7 @@
 #include "action/screen_flow.hpp"
 #include "action/update_flow.hpp"
 #include "install/split_stream.hpp"
+#include "ui/festive_overlay.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 
@@ -136,6 +137,11 @@ PreferencesTab::PreferencesTab()
 
     intro->init("playshelf/prefs/intro"_i18n, config::get().intro, [](bool on) {
         config::get().intro = on;
+        ui::save_config();
+    });
+    // The seasonal decor of the kit (garland, snow, sleigh...): ui/festive_overlay.
+    festive->init(ui::festive_setting_label(), config::get().festive, [](bool on) {
+        config::get().festive = on;
         ui::save_config();
     });
     // Support PlayShelf once a month at start-up (action/support_flow).
@@ -320,7 +326,7 @@ PreferencesTab::PreferencesTab()
 
     this->list.tiles({ { "pf_language", "language" }, { "pf_theme", "contrast" }, { "pf_text_size", "eye" },
                        { "pf_start_tab", "home" } }, false);
-    this->list.apply({ { "pf_palette", "pencil" }, { "pf_effects", "sparkle" }, { "pf_look_shared", "palette" }, { "pf_intro", "bolt" },
+    this->list.apply({ { "pf_palette", "pencil" }, { "pf_effects", "sparkle" }, { "pf_look_shared", "palette" }, { "pf_intro", "bolt" }, { "pf_festive", "sparkle" },
                        { "pf_support_reminder", "heart" }, { "pf_notices_others", "bell" }, { "pf_link_publish", "upload" }, { "pf_agent", "server" }, { "pf_link_conf", "globe" },
                        { "pf_keep_awake", "bolt" }, { "pf_saves_before_update", "save" }, { "pf_share_files", "upload" }, { "pf_compression", "save" }, { "pf_connections", "server" },
                        { "pf_prefetch", "folder" }, { "pf_screen_off", "eye" },
@@ -503,6 +509,7 @@ void PreferencesTab::refresh()
     effects->setDetailText(aurore::getStr("playshelf/prefs/effects_values/" + std::string(config::EFFECTS[index_of(config::EFFECTS, cfg.look.effects)])));
     start_tab->setDetailText(tab_name(config::START_TABS[index_of(config::START_TABS, cfg.start_tab)]));
     intro->setOn(cfg.intro, false);
+    festive->setOn(cfg.festive, false);
     support_reminder->setOn(cfg.support_reminder, false);
     notices_others->setOn(cfg.notices_others, false);
     link_publish->setOn(cfg.link_publish, false);
