@@ -9,7 +9,7 @@ PlayShelf keeps its settings in `sd:/config/playshelf/config.json` (`./playshelf
 | `theme` | `system`, `light`, `dark` | `dark` | *Preferences › Theme* |
 | `theme_file` | `""`, `builtin:<preset>` (`high-contrast-dark`, `high-contrast-light`, `ocean`, `amethyst`, `sand`, a season such as `halloween`, or `seasonal`, which follows the calendar) or the path of a theme file | `""` | *Preferences › Palette*: PlayShelf's own colours (`""`), one of the presets, or a file of the `themes` folder ([Themes](themes.md)). A file that styles only the light or the dark theme also sets that theme; one that cannot be read leaves PlayShelf's own colours |
 | `text_size` | `auto`, `normal`, `large`, `largest` | `auto` | *Preferences › Text size*: `auto` is larger while docked |
-| `effects` | `auto`, `full`, `reduced` | `auto` | *Preferences › Visual effects*: `auto` keeps the lighter effects off the dock |
+| `effects` | `auto`, `full`, `reduced` | `full` | *Preferences › Visual effects*: `auto` keeps the lighter effects off the dock |
 | `density` | `auto`, `comfortable`, `compact`, `dense` | `auto` | the quick settings' *Density*: how close the screens' pieces stand; `auto` is dense on a compact screen |
 | `rail` | `auto`, `open`, `icons` | `auto` | the sidebar: `auto` shows only its icons while a tab has the focus |
 | `intro` | `true`, `false` | `true` | The loading screen stays 2 s at start-up |
@@ -19,6 +19,7 @@ PlayShelf keeps its settings in `sd:/config/playshelf/config.json` (`./playshelf
 | `link_publish` | `true`, `false` | `true` | *Preferences › Publish PlayShelf's state*: PlayShelf's downloads and free space go to Home Assistant through the Boréale agent when one runs, and its registry file (`config/boreale/apps/playshelf.conf`) says `publish=1`; off, it opens no session with the agent and writes `publish=0` |
 | `notices_others` | `true`, `false` | `true` | the notification bell lists the other Boréale homebrews' notices and counts those to do or failed |
 | `support_reminder` | `true`, `false` | `true` | "Support PlayShelf" once a month at start-up |
+| `festive` | `true`, `false` | `true` | The kit's seasonal decor (garland, snow, sleigh; lanterns and bats on their dates); Preferences › Seasonal decor |
 | `compression` | `true`, `false` | `false` | *Preferences › Downloads › Compress installed games*: the storage screen's game menu offers *Compress this game* (experimental, SD card games, needs the signature patches) |
 | `keep_awake` | `true`, `false` | `true` | *Preferences › Downloads › Stay awake while downloading*: the console does not go to sleep by itself while downloads run |
 | `saves_before_update` | `true`, `false` | `true` | *Preferences › Downloads › Copy the saves before an update*: before an update installs, once per game and run, the saves of the console's users are copied to the SD card (the last 3 of each user are kept) |
