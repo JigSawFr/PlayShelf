@@ -1,0 +1,243 @@
+<!-- translated from docs/themes.md, sha256 3ac05abb637c -->
+# Темы
+
+PlayShelf берёт каждый цвет из своей темы: светлой или тёмной, а поверх неё — **палитры**. Палитра может быть собственной палитрой PlayShelf, одной из палитр, которые идут с ним, или вашей собственной темой: файлом с цветами или папкой, которая приносит ещё и картинки (фон, логотип, картинку для игры без обложки, украшения). Изменение видно сразу, на каждом экране, без перезапуска.
+
+## Выбор палитры
+
+*Настройки › Палитра* перечисляет:
+
+- **Default**: собственные цвета PlayShelf, тёмно-синий или холодный белый.
+- Палитры, которые идут с PlayShelf:
+
+  | Палитра | Тема | Как выглядит |
+  |---|---|---|
+  | High contrast dark | тёмная | Белое на чёрном, жёлтое кольцо фокуса, потолще |
+  | High contrast light | светлая | Чёрное на белом, глубокое синее кольцо фокуса, потолще |
+  | Ocean | тёмная | Глубокий синий, небесно-голубой акцент |
+  | Amethyst | светлая и тёмная | Фиолетовый, следует выбранной теме |
+  | Sand | светлая | Тёплая бумага, терракотовый акцент |
+  | Winter, Valentine's Day, Lunar New Year, Spring, Summer, Autumn, Halloween, Christmas, New Year's Eve | светлая и тёмная | По одной на каждое время года и праздник: иней и серебро, роза, красный лак и золото, цветущая вишня, море и закат, клён, тыква в фиолетовой ночи, сосна и золото, полночь и шампанское |
+  | Seasonal | светлая и тёмная | Палитра дня по календарю: Halloween с 17 октября, Christmas в декабре и так далее. Она меняется сама: в день, когда начинается сезон или праздник, экраны принимают её палитру в полночь или как только консоль просыпается. Времена года — для северного полушария; точные дни есть в [руководстве по темам](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons) Aurore |
+
+- Ваши собственные темы (ниже), под их названиями.
+
+В каждой строке виден образец цветов палитры: её фон с поверхностью в виде кольца и её мотив в цвете акцента (снежинка для Winter, тыква для Halloween, волна для Ocean…) или собственная миниатюра темы, если она есть.
+
+У времён года и праздников есть ещё несколько частиц, мягко плывущих позади экранов: снег для Winter и Christmas, лепестки для Spring, листья для Autumn, угли для Halloween, конфетти для New Year's Eve, сердечки для Valentine's Day, золотые искры для Lunar New Year (для Summer их нет). Они движутся, только пока движение разрешено: при *Настройки › Визуальные эффекты* в положении *Меньше движения* или в положении *Автоматически* с консолью в руках палитра показывается без них. Через минуту без нажатия кнопок они гаснут и останавливаются, а со следующим нажатием возвращаются.
+
+Тот же список есть в конце *Настройки › Тема* и у кнопки темы в шапке (или **−**, затем *Тема*). Палитра, сделанная только для одной темы (Ocean, Sand, высококонтрастные), также переключает PlayShelf на эту тему; сделанная для обеих следует *Настройки › Тема*. Выбор другой темы тогда меняет и палитру: на её вторую половину, если она есть (High contrast light и High contrast dark), иначе обратно на Default; выбор темы заранее показывает, какой будет результат. Выбор хранится в [`config.json`](config.md) (`theme_file`).
+
+## Ваши собственные темы
+
+Тема — это небольшой текстовый файл, имя которого заканчивается на `.theme`, или, когда у неё есть картинки, папка с её файлом, названным `theme.theme`, и её картинками ([ниже](#папки-тем-и-картинки)). Положите её в папку `themes` в папке данных PlayShelf:
+
+- на консоли: `sd:/config/playshelf/themes/` (создайте папку: PlayShelf этого не делает);
+- в настольном симуляторе: `playshelf_data/themes/`, рядом с `config.json`.
+
+Затем снова откройте *Настройки › Палитра*: тема указана под своим `name`. Файл, который PlayShelf совсем не может прочитать, в список не попадает; строка, которую он не может прочитать, пропускается. В любом случае, что было не так (файл и строка), записывается в журнал сеанса (`logs/sessions/` в папке данных), с предупреждением, когда текст будет трудно читать на своём фоне.
+
+### Самая короткая
+
+Три строки: название, тема, от которой она отталкивается, и цвет акцента. Остальное PlayShelf вычисляет сам (кольцо фокуса, переключатели, кнопки, выбранную вкладку), сохраняя читаемость текста.
+
+```ini
+name = Mint
+inherit = dark
+accent = #3ddc97
+```
+
+### Что может сказать файл
+
+```ini
+# Shown in the list
+name = Dusk
+author = You
+
+# What it starts from: light, dark, one of the palettes above
+# (builtin:ocean, builtin:sand, builtin:amethyst, builtin:high-contrast-dark,
+# builtin:high-contrast-light) or another file of the folder. Dark if absent.
+inherit = dark
+
+# A few colours, from which every other one is worked out
+background = #1b1626
+surface = #251e33
+text = #f1ecf8
+accent = #ff8fab
+warning = #ffc861
+danger = #ff6b6b
+```
+
+- Цвета записываются как `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` или `rgba(r, g, b, a)` (`a` от 0 до 1).
+- Разделы `[light]` и `[dark]` содержат то, что относится только к одной теме: если есть оба, файл следует *Настройки › Тема*.
+- `[colors]` задаёт любой отдельный цвет по его ключу (список — в [руководстве по темам Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)), например `cadran/text3` для самого тихого текста или `aurore/sidebar/background` для боковой панели.
+- `counterpart = other.theme` (или палитра, `builtin:ocean`), в файле, сделанном только для одной темы: файл с другой темой, тот же вид в светлой или тёмной. Выбор другой темы переключает на него.
+- `icon = moon` — мотив, который показывает её строка в списке палитр: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (по умолчанию) или любой другой из [значков Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format).
+- `background_image = picture.jpg` кладёт картинку позади каждого экрана; картинки и использующие их ключи — [ниже](#папки-тем-и-картинки).
+- `@include other.inc` читает строки другого файла папки на этом месте (назовите его `.inc`, чтобы он не попал в список).
+- Строки, начинающиеся с `#`, — комментарии; более поздняя строка побеждает более раннюю.
+
+### Собственные цвета PlayShelf
+
+Помимо ключей Aurore, файл может задать цвета циферблата на экране загрузки:
+
+| Ключ | Что |
+|---|---|
+| `playshelf/dial/line` | Его кольца и минуты, нарисованные бледно |
+| `playshelf/dial/track` | Дорожка дня |
+| `playshelf/dial/teal` | Его свечение и дуга дня, бледно |
+
+В остальном экран загрузки берёт фон темы (или её фоновую картинку) и текст. Логотип PlayShelf сохраняет свои цвета, если только тема не приносит собственный логотип (ниже).
+
+### Две темы в одном файле
+
+Эта светлая в светлой теме и тёмная в тёмной:
+
+```ini
+name = Forest
+author = You
+
+[light]
+background = #f1f4ee
+surface = #ffffff
+text = #1d2a1f
+accent = #2f7d4a
+playshelf/dial/line = #1d2a1f
+
+[dark]
+background = #121a14
+surface = #1a251c
+text = #e6efe7
+accent = #6fcf8f
+playshelf/dial/teal = #6fcf8f
+```
+
+## Папки тем и картинки
+
+Тема с картинками — это папка в `themes/`, названная по теме, с её файлом `theme.theme` и её картинками (PNG или JPEG) рядом или в подпапках:
+
+```
+config/playshelf/themes/
+├── mint.theme          # a single file
+└── nightfall/          # a theme folder
+    ├── theme.theme
+    ├── night.jpg
+    └── logo-dark.png
+```
+
+Картинка называется относительно файла темы и должна оставаться в папке темы: абсолютный путь, `..`, выходящий за неё, или ссылка на файл вне её отклоняются, а строка пропускается (журнал сеанса говорит, какая). Каждый ключ ниже можно записать наверху, для обеих тем, или в `[light]` или `[dark]` для одной; `none` убирает картинку, унаследованную темой. Без этих ключей ничего не меняется.
+
+**Фон**
+
+| Ключ | Значения | Что |
+|---|---|---|
+| `background_image` | картинка или `none` | Позади каждого экрана, включая экран загрузки |
+| `background_fit` | `cover` (по умолчанию), `contain`, `tile`, `center` | `cover` заполняет экран, обрезаясь по краям; `contain` показывает её целиком; `tile` повторяет её; `center` ставит её посередине как есть |
+| `background_dim` | от 0 до 1 (по умолчанию 0.35) | Вуаль цвета фона темы поверх картинки, чтобы текст читался: 0 показывает картинку как есть |
+| `surface_opacity` | от 0 до 1 (по умолчанию 1) | Насколько непрозрачны карточки, плитки, чипы, боковая панель и листы поверх картинки: при значении меньше 1 картинка немного просвечивает сквозь них |
+
+Пёстрой или яркой картинке нужна более плотная вуаль (от 0.5 до 0.7). Журнал сеанса предупреждает, когда текст будет плохо читаться на картинке под своей вуалью.
+
+**Логотип, значки и картинки PlayShelf**
+
+| Ключ | Что |
+|---|---|
+| `logo` | Знак PlayShelf в шапке и на вкладке «О программе» и его значок на экране загрузки, вписанные в свой квадрат |
+| `icon.<name>` | Один из значков экранов (`settings`, `info`, `gamepad`…: [названия](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` рисует белую (или чёрную) форму цветом значка в данный момент |
+| `image.playshelf/cover/placeholder` | Картинка игры без обложки ([собственные картинки PlayShelf](#собственные-картинки-playshelf)) |
+| `preview` | Миниатюра темы в списке палитр вместо образца её цветов: квадратная картинка, не меньше 72 × 72 |
+
+**Украшения**
+
+| Ключ | Что |
+|---|---|
+| `backdrop.header`, `backdrop.sidebar`, `backdrop.dialog` | Картинка поверх шапки, боковой панели или панели диалогов и листов, под их текстом: пусть будет бледной |
+| `decor.top`, `decor.bottom` | Полоса вдоль верхнего или нижнего края экрана, позади экранов (сосульки, гирлянда, сугроб): PNG с прозрачностью, в пределах первых 30 единиц шапки или последних 20 единиц нижней части |
+| `<key>_fit`, `<key>_opacity`, `decor.top_height`, `decor.bottom_height` | Как каждая из них заполняет свою область (как `background_fit`), её непрозрачность, высота полосы |
+| `particles` | `snow`, `leaves`, `petals`, `embers`, `confetti`, `sparkles`, `hearts`, `bubbles` или `none` |
+| `particles_density` | `low` (по умолчанию), `medium`, `high` или от 0 до 1 |
+| `particles_color` | До пяти цветов через запятую (по умолчанию из палитры) |
+| `particles_speed`, `particles_layer` | от 0.25 до 4 раз быстрее; `back` (по умолчанию: позади экранов, между карточками) или `front` (поверх них, бледнее) |
+
+Частицы подчиняются тем же правилам, что и у сезонных палитр (выше): они движутся, только пока движение разрешено, никогда — при *Меньше движения* или в руках при *Автоматически*, и останавливаются через минуту без нажатия кнопок. Все подробности — в [руководстве по темам](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) Aurore.
+
+### Собственные картинки PlayShelf
+
+Папка темы (выше) может заменить эти картинки PlayShelf (`image.<key> = file.png`, в папке темы, PNG или JPEG):
+
+| Ключ | Что | Без неё |
+|---|---|---|
+| `playshelf/cover/placeholder` | Что показывает игра без обложки в Библиотеке, Каталоге, на вкладке «Главная», в Загрузках и на своей странице: картинка заполняет квадрат обложки (обрезается по краям, по центру, с закруглёнными углами); не больше 512 × 512 | Геймпад на подложке обложки |
+
+`logo` темы занимает место знака PlayShelf в шапке и на вкладке «О программе» и его значка на экране загрузки (поверх того же свечения).
+
+### Пример: Nightfall
+
+Полная папка темы, залитое луной небо ночью и на рассвете, лежит в репозитории PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall). Её картинки рисует `tools/make_example_theme.py`, по несколько десятков КБ каждая:
+
+```
+nightfall/
+├── theme.theme
+├── night.jpg, day.jpg             # the background, at night and at dawn
+├── logo-dark.png, logo-light.png  # the logo, 256 × 256
+├── cover.png                      # a game without a cover, 512 × 512
+├── preview.png                    # its thumbnail in the palette list, 128 × 128
+└── stars-night.png, stars-day.png # the dialogs' faint pattern, tiled
+```
+
+```ini
+# Nightfall: the example theme folder of docs/themes.md. Its pictures are
+# drawn by tools/make_example_theme.py. Copy the whole folder into
+# config/playshelf/themes/ on the SD card.
+name = Nightfall
+author = PlayShelf
+version = 1.0
+description = A moonlit sky behind every screen, at night or at dawn.
+icon = moon
+
+# The picker's thumbnail, and the picture of a game without a cover
+preview = preview.png
+image.playshelf/cover/placeholder = cover.png
+
+# Behind every screen: the picture fills the window, the cards let it show a little
+background_fit = cover
+surface_opacity = 0.88
+
+# A faint pattern of stars on the dialogs, and a few sparkles drifting
+# (never with Preferences › Visual effects at Reduced motion)
+backdrop.dialog_fit = tile
+backdrop.dialog_opacity = 0.45
+particles = sparkles
+particles_density = low
+
+[light]
+background = #f4f0fa
+surface = #ffffff
+text = #241f38
+accent = #5c4cbe
+background_image = day.jpg
+background_dim = 0.5
+logo = logo-light.png
+backdrop.dialog = stars-day.png
+
+[dark]
+background = #0e1430
+surface = #182042
+text = #eef0ff
+accent = #8e9cff
+background_image = night.jpg
+background_dim = 0.3
+logo = logo-dark.png
+backdrop.dialog = stars-night.png
+```
+
+Чтобы установить её: скопируйте всю папку `nightfall` в `config/playshelf/themes/` на SD-карте (`sd:/config/playshelf/themes/nightfall/theme.theme`), затем выберите *Nightfall* в *Настройки › Палитра*. В ней есть обе темы: *Настройки › Тема* выбирает ночь или рассвет. Чтобы начать собственную тему, скопируйте её под другим названием папки, измените её `name` и замените картинки.
+
+## Если что-то выглядит не так
+
+- Палитры нет в списке: проверьте, что файл заканчивается на `.theme`, лежит в `config/playshelf/themes/` на SD-карте, и загляните в журнал сеанса, чтобы увидеть, что PlayShelf не смог прочитать.
+- Папки темы нет в списке: её файл должен называться `theme.theme` и лежать прямо в папке; названная в нём картинка, которой нет на месте, тоже исключает её из списка (журнал говорит, какая).
+- Картинка не показывается: это должен быть PNG или JPEG (не WebP) внутри папки темы, названный так, как написано (с учётом регистра букв).
+- Нет частиц: они движутся, только когда *Настройки › Визуальные эффекты* в положении *Всегда полные* или в положении *Автоматически* на телевизоре, и останавливаются через минуту без нажатия кнопок.
+- Текст трудно читать: журнал говорит, какой цвет на каком фоне и насколько; измените один из двух.
+- Чтобы вернуться к собственным цветам PlayShelf: *Настройки › Палитра › Default*.
