@@ -61,7 +61,10 @@ os.makedirs(OUT, exist_ok=True)
 
 # The same moment for every screen (Thursday 8 October 2026, 15:00 in Paris),
 # the focus still, the header's badge on one build, the page in English.
-FIXED = "lang=en-US&theme=light&now=1791471600&still_focus=1&version=1.0.0:1a2b3c4"
+# No network in a smoke run: the update check, the store's catalogue and the
+# builds list would ask GitHub's real API, which answers 403 once a runner has
+# used its 60 unauthenticated requests per hour.
+FIXED = "lang=en-US&theme=light&now=1791471600&still_focus=1&version=1.0.0:1a2b3c4&latest=offline&store=offline&dev_builds=offline"
 # What a start may take on a CI runner (software WebGL): the download, the
 # intro (2 s) and the start-up itself.
 START_S = 120
