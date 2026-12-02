@@ -2,6 +2,7 @@
 #include "activity/storage_activity.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <ctime>
 #include <string>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "action/local_saves_flow.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 namespace kit = cadran::kit;
@@ -63,12 +65,14 @@ aurore::Box* room_bar(const installed_flow::Space& space, uint64_t games)
 
 StorageActivity::~StorageActivity()
 {
+    klog::debug("storage", "storage screen closed");
     *this->alive = false;
     insights::unlisten(this->listener);
 }
 
 void StorageActivity::open()
 {
+    klog::info("storage", "storage screen opened");
     aurore::Application::pushActivity(new StorageActivity());
 }
 
@@ -79,6 +83,7 @@ void StorageActivity::onContentAvailable()
     this->listener = insights::listen(ui::guarded(this->alive, [this]() {
         // Not under a dialog or a sheet: their cell would go.
         if (ui::has_focus(this)) this->rebuild();
+        else klog::debug("storage", "insights changed under a dialog: no rebuild");
     }));
 }
 
@@ -93,23 +98,44 @@ aurore::DetailCell* StorageActivity::game_cell(const insights::Played& p)
     const std::string name = p.name;
     const auto        found = p.found;
     cell->registerClickAction([id, name, found](aurore::View*) {
+        klog::info("storage", "A: game {:016X} chosen, on a server {}", id, found.data != nullptr);
         std::vector<ui::Choice> lines;
         if (found.data) {
             const auto   data = found.data;
             const size_t index = found.index;
-            lines.emplace_back("playshelf/storage/open_page"_i18n, [data, index]() { game_page::open(data, index); }, "info");
+            lines.emplace_back("playshelf/storage/open_page"_i18n, [data, index]() {
+                klog::info("storage", "action: open the page of a game");
+                game_page::open(data, index);
+            }, "info");
         }
-        lines.emplace_back("playshelf/saves_local/action"_i18n, [id, name]() { local_saves_flow::open(id, name); }, "save");
-        lines.emplace_back("playshelf/saves_local/restore_action"_i18n, [id, name]() { local_saves_flow::open_restore(id, name); }, "restore");
-        lines.emplace_back("playshelf/check/action"_i18n, [id, name, found]() { check_flow::open(id, name, found.data, found.index); }, "check");
+        lines.emplace_back("playshelf/saves_local/action"_i18n, [id, name]() {
+            klog::info("storage", "action: back up saves of {:016X}", id);
+            local_saves_flow::open(id, name);
+        }, "save");
+        lines.emplace_back("playshelf/saves_local/restore_action"_i18n, [id, name]() {
+            klog::info("storage", "action: restore saves of {:016X}", id);
+            local_saves_flow::open_restore(id, name);
+        }, "restore");
+        lines.emplace_back("playshelf/check/action"_i18n, [id, name, found]() {
+            klog::info("storage", "action: check {:016X}", id);
+            check_flow::open(id, name, found.data, found.index);
+        }, "check");
         if (config::get().compression)
-            lines.emplace_back("playshelf/compress/action"_i18n, [id]() { compress_flow::open_game(id); }, "save");
+            lines.emplace_back("playshelf/compress/action"_i18n, [id]() {
+                klog::info("storage", "action: compress {:016X}", id);
+                compress_flow::open_game(id);
+            }, "save");
         lines.emplace_back(
             "playshelf/installed/delete"_i18n,
             [id, name]() {
-                if (ui::refuse_read_only()) return;
+                klog::info("storage", "action: delete {:016X}", id);
+                if (ui::refuse_read_only()) {
+                    klog::warn("storage", "delete of {:016X} refused: read-only mode", id);
+                    return;
+                }
                 ui::confirm_danger(aurore::getStr("playshelf/installed/delete_body", name), "playshelf/installed/delete"_i18n,
                                    [id, name]() {
+                                       klog::info("storage", "delete of {:016X} confirmed", id);
                                        installed_flow::remove(id, name, [](const std::shared_ptr<const std::vector<installed_flow::Game>>&) {
                                            insights::refresh();
                                        });
@@ -126,6 +152,7 @@ void StorageActivity::rebuild()
 {
     const auto snap = insights::now();
     const auto games = installed_flow::games();
+    const auto started = std::chrono::steady_clock::now();
 
     auto* box = new aurore::Box(aurore::Axis::COLUMN);
     box->setAlignItems(aurore::AlignItems::STRETCH);
@@ -142,6 +169,7 @@ void StorageActivity::rebuild()
     const installed_flow::Space& space = snap->space;
     if (space.known) {
         const bool short_of_room = insights::nearly_full(space);
+        if (short_of_room) klog::warn("storage", "SD card nearly full: {} free of {} byte(s)", space.free, space.total);
         box->addView(kit::display(aurore::getStr("playshelf/storage/free_of", library_flow::size_text(space.free),
                                                library_flow::size_text(space.total)),
                                   30, short_of_room ? "cadran/amber" : "cadran/text"));
@@ -182,6 +210,9 @@ void StorageActivity::rebuild()
         header("playshelf/storage/all"_i18n, "");
         for (const insights::Played& p : all) add(p, "st_game_");
     }
+    klog::debug("storage", "rebuilt: {} game(s), {} byte(s) taken, {} idle, space known {} (free {} of {}), {} ms", all.size(),
+                taken, snap->idle.size(), space.known, space.free, space.total,
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
     std::vector<std::pair<const char*, const char*>> icons;
     for (const std::string& id : ids) icons.push_back({ id.c_str(), id.starts_with("st_idle_") ? "history" : "gamepad" });
     cadran::List(box, box).apply(icons);

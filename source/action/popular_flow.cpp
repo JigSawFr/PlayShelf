@@ -2,6 +2,7 @@
 #include "action/popular_flow.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <string>
 
@@ -13,6 +14,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/http.hpp"
+#include "util/klog.hpp"
 #include "util/listeners.hpp"
 #include "util/paths.hpp"
 
@@ -69,14 +71,26 @@ template <typename Book>
 std::shared_ptr<Book> read(const std::string& path)
 {
     std::string text;
-    return paths::read_file(path, text) ? parse<Book>(text) : nullptr;
+    if (!paths::read_file(path, text)) {
+        klog::verbose("popular", "cache read: {} not readable", path);
+        return nullptr;
+    }
+    auto book = parse<Book>(text);
+    klog::verbose("popular", "cache read: {} {} bytes, {}", path, text.size(), book ? "parsed" : "not a valid file");
+    return book;
 }
 
 // On the UI thread: `book` in place of the one known, when it is newer.
 template <typename Book>
 bool offer(File<Book>& file, std::shared_ptr<const Book> book)
 {
-    if (!book || !book->size() || book->generated() < file.book->generated()) return false;
+    if (!book || !book->size() || book->generated() < file.book->generated()) {
+        klog::verbose("popular", "offer {}: turned away ({})", file.name,
+                      !book ? "none" : !book->size() ? "empty" : "older than the one known");
+        return false;
+    }
+    klog::debug("popular", "offer {}: kept, {} entries, made {} (was {})", file.name, book->size(), book->generated(),
+                file.book->size() ? file.book->generated() : std::string("none"));
     file.book = std::move(book);
     return true;
 }
@@ -86,6 +100,7 @@ bool offer(File<Book>& file, std::shared_ptr<const Book> book)
 template <typename Book>
 void load(File<Book>& file)
 {
+    const auto                  t0 = std::chrono::steady_clock::now();
     std::shared_ptr<const Book> cached = read<Book>(file.cached());
     std::shared_ptr<const Book> shipped;
     std::string                 text;
@@ -96,8 +111,16 @@ void load(File<Book>& file)
         // turned away by offer(), so its megabyte of JSON is not parsed. Its
         // day is read from its first bytes; not found there, it is parsed.
         const std::string day = library::atlas_day_at_head(text);
-        if (day.empty() || !cached || !cached->size() || cached->generated() < day) shipped = parse<Book>(text);
+        const bool parse_it = day.empty() || !cached || !cached->size() || cached->generated() < day;
+        klog::debug("popular", "load {}: shipped {} bytes, day '{}', {}", file.name, text.size(), day,
+                    parse_it ? "parsed" : "skipped, the cached one is as new");
+        if (parse_it) shipped = parse<Book>(text);
+    } else {
+        klog::verbose("popular", "load {}: no shipped file used (shipped={})", file.name, file.shipped);
     }
+    klog::debug("popular", "load {}: cached={} shipped={} in {} ms", file.name, cached ? cached->size() : 0,
+                shipped ? shipped->size() : 0,
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     aurore::sync([&file, shipped, cached]() {
         const bool a = offer(file, shipped);
         const bool b = offer(file, cached);
@@ -110,16 +133,26 @@ void load(File<Book>& file)
 template <typename Book>
 bool fetch(File<Book>& file)
 {
-    if (insights_index::unchanged(file.published(), file.cached())) return true;
+    if (insights_index::unchanged(file.published(), file.cached())) {
+        klog::debug("popular", "fetch {}: unchanged by the index, kept", file.published());
+        return true;
+    }
+    const auto     t0 = std::chrono::steady_clock::now();
     http::Response r;
     std::string    why;
+    klog::debug("popular", "fetch {}: GET {} (max {} bytes)", file.published(),
+                klog::url_label(std::string(BASE) + file.published()), MAX_BYTES);
     if (!http::request(std::string(BASE) + file.published(), {}, "", &r, &why, MAX_BYTES, 30) || r.status != 200) {
         aurore::Logger::debug("insights data: {} not fetched ({} {})", file.published(), r.status, why);
+        klog::warn("popular", "fetch {}: failed, status {} ({})", file.published(), r.status, why);
         return false;
     }
+    klog::debug("popular", "fetch {}: {} bytes in {} ms", file.published(), r.body.size(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     std::shared_ptr<const Book> book = parse<Book>(r.body);
     if (!book) {
         aurore::Logger::warning("insights data: the fetched {} is not one", file.published());
+        klog::warn("popular", "fetch {}: {} bytes do not parse, dropped", file.published(), r.body.size());
         return false;
     }
     ui::keep_copy("insights data", file.cached(), r.body);
@@ -133,6 +166,8 @@ bool fetch(File<Book>& file)
 // Every file fetched again, one after the other, then the fetch over.
 void fetch_all()
 {
+    klog::info("popular", "fetching Atlas data files");
+    const auto t0 = std::chrono::steady_clock::now();
     fetch(s_popular);
     fetch(s_signals);
     fetch(s_similar);
@@ -140,6 +175,8 @@ void fetch_all()
     fetch(s_upcoming);
     fetch(s_reach);
     fetch(s_also);
+    klog::info("popular", "Atlas data fetch over in {} ms",
+               std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     aurore::sync([]() { s_fetching = false; });
 }
 }   // namespace
@@ -149,6 +186,7 @@ void start()
     // PLAYSHELF_SIM_NO_ATLAS (the desktop smoke test): nothing fetched, so the screens come from the files at hand.
     const bool online = config::get().popular_online && !sim_env_flag("PLAYSHELF_SIM_NO_ATLAS");
     s_fetching = online;
+    klog::debug("popular", "start: online={} (popular_online={})", online, config::get().popular_online);
     ui::in_background("insights data", [online]() {
         load(s_popular);
         load(s_signals);
@@ -163,6 +201,8 @@ void start()
             const long age = insights_index::age(file);
             oldest = std::max(oldest, age < 0 ? KEEP + 1 : age);
         }
+        klog::debug("popular", "start: oldest cached file {} s (keep {} s), {}", oldest, KEEP,
+                    online && oldest > KEEP ? "fetching" : "no fetch");
         if (online && oldest > KEEP) fetch_all();
         else aurore::sync([]() { s_fetching = false; });
     });
@@ -170,7 +210,11 @@ void start()
 
 void refresh()
 {
-    if (s_fetching || !config::get().popular_online || sim_env_flag("PLAYSHELF_SIM_NO_ATLAS")) return;
+    if (s_fetching || !config::get().popular_online || sim_env_flag("PLAYSHELF_SIM_NO_ATLAS")) {
+        klog::debug("popular", "refresh: skipped (fetching={}, online={})", s_fetching, config::get().popular_online);
+        return;
+    }
+    klog::info("popular", "refresh requested");
     s_fetching = true;
     ui::in_background("insights data", []() {
         insights_index::forget();

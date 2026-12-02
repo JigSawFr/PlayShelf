@@ -5,6 +5,8 @@
 
 #include <ctime>
 
+#include "util/klog.hpp"
+
 #include <aurore/extern/nlohmann/json.hpp>
 
 namespace library
@@ -53,17 +55,24 @@ long days_between(uint32_t a, uint32_t b)
 
 bool SeenBook::note(const std::string& server_id, const std::vector<uint64_t>& ids, uint32_t day)
 {
-    if (server_id.empty() || !is_date(day)) return false;
+    if (server_id.empty() || !is_date(day)) {
+        klog::debug("library", "seen: reading ignored (no server or bad day {})", day);
+        return false;
+    }
     auto it = this->servers.find(server_id);
     bool changed = false;
     if (it == this->servers.end()) {
-        if (this->servers.size() >= MAX_SERVERS) return false;
+        if (this->servers.size() >= MAX_SERVERS) {
+            klog::warn("library", "seen: server limit {} reached, reading ignored", MAX_SERVERS);
+            return false;
+        }
         // The first reading: all there from the start.
         Server s;
         for (uint64_t id : ids) {
             if (s.known.size() >= MAX_GAMES) break;
             if (id) s.known.insert(id);
         }
+        klog::debug("library", "seen: first reading of a server, {} games known", s.known.size());
         this->servers.emplace(server_id, std::move(s));
         return true;
     }
@@ -75,15 +84,19 @@ bool SeenBook::note(const std::string& server_id, const std::vector<uint64_t>& i
         s.dated[id] = day;
         changed = true;
     }
+    const size_t added = s.dated.size();
     // Dates too old to say "new": only known.
     for (auto d = s.dated.begin(); d != s.dated.end();) {
         if (days_between(d->second, day) > (long)MAX_DAYS) {
+            klog::verbose("library", "seen: {:016X} no longer new", d->first);
             d = s.dated.erase(d);
             changed = true;
         } else {
             ++d;
         }
     }
+    klog::debug("library", "seen: {} games known, {} dated (was {} before the cut), changed={}", s.known.size(),
+                s.dated.size(), added, changed);
     return changed;
 }
 
@@ -97,7 +110,9 @@ uint32_t SeenBook::first_seen(const std::string& server_id, uint64_t id) const
 
 bool SeenBook::forget(const std::string& server_id)
 {
-    return this->servers.erase(server_id) != 0;
+    const bool gone = this->servers.erase(server_id) != 0;
+    klog::debug("library", "seen: server forgotten={} ({} left)", gone, this->servers.size());
+    return gone;
 }
 
 std::string SeenBook::to_json() const
@@ -121,8 +136,10 @@ bool SeenBook::from_json(const std::string& text)
 {
     this->servers.clear();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object() || root.value("schema", 0) != SCHEMA || !root.contains("servers") || !root["servers"].is_object())
+    if (!root.is_object() || root.value("schema", 0) != SCHEMA || !root.contains("servers") || !root["servers"].is_object()) {
+        klog::warn("library", "seen: file unreadable or of another schema ({} bytes)", text.size());
         return false;
+    }
     for (const auto& [id, j] : root["servers"].items()) {
         if (this->servers.size() >= MAX_SERVERS) break;
         if (id.empty() || !j.is_object()) continue;
@@ -138,8 +155,10 @@ bool SeenBook::from_json(const std::string& text)
                 if (!game || !day.is_number_unsigned() || !is_date(day.get<uint32_t>()) || !s.known.contains(game)) continue;
                 s.dated[game] = day.get<uint32_t>();
             }
+        klog::verbose("library", "seen: server #{} read, {} known, {} dated", this->servers.size() + 1, s.known.size(), s.dated.size());
         this->servers.emplace(id, std::move(s));
     }
+    klog::debug("library", "seen: {} servers read", this->servers.size());
     return true;
 }
 
@@ -163,7 +182,10 @@ bool ids_newer(const std::string& text) { return text_schema::of(text) > IDS_SCH
 std::vector<uint64_t> ids_of(const std::string& text, size_t max)
 {
     std::vector<uint64_t> out;
-    if (ids_newer(text)) return out;
+    if (ids_newer(text)) {
+        klog::warn("library", "ids file is from a newer schema, read as empty");
+        return out;
+    }
     std::set<uint64_t>    once;
     size_t                start = 0;
     while (start < text.size() && out.size() < max) {
@@ -175,6 +197,7 @@ std::vector<uint64_t> ids_of(const std::string& text, size_t max)
         if (id && once.insert(id).second) out.push_back(id);
         start = end + 1;
     }
+    klog::verbose("library", "ids read: {} ids from {} bytes (max {})", out.size(), text.size(), max);
     return out;
 }
 

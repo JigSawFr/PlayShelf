@@ -9,6 +9,7 @@
 #include "lantern_app/credential_store.hpp"
 #include "library/servers.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 
@@ -44,21 +45,25 @@ ServerActivity::ServerActivity(library::Server s, bool added, std::function<void
 
 void ServerActivity::onContentAvailable()
 {
+    klog::info("library", "server screen opened: {}", this->is_new ? "new server" : "editing a server");
     if (auto* applet = dynamic_cast<aurore::AppletFrame*>(this->getContentView()))
         applet->setTitle(this->is_new ? "playshelf/library/add_server"_i18n : "playshelf/library/edit_server"_i18n);
 
     name->registerClickAction([this](aurore::View*) {
         ui::prompt_text("playshelf/library/name"_i18n, this->server.name, 64, [this](const std::string& text) {
+            klog::info("library", "server name set ({} char(s))", text.size());
             this->server.name = text;
             this->show();
         });
         return true;
     });
     lan->registerClickAction([this](aurore::View*) {
+        klog::debug("library", "A: LAN address asked");
         this->ask_url(&this->server.lan_url);
         return true;
     });
     wan->registerClickAction([this](aurore::View*) {
+        klog::debug("library", "A: WAN address asked");
         this->ask_url(&this->server.wan_url);
         return true;
     });
@@ -67,18 +72,21 @@ void ServerActivity::onContentAvailable()
         labels.reserve(3);
         for (int i = 0; i < 3; i++) labels.push_back(connection_text(connection_at(i)));
         ui::pick("playshelf/library/connection"_i18n, labels, connection_index(this->server.connection), [this](int i) {
+            klog::info("library", "server connection: {} -> {}", connection_index(this->server.connection), i);
             this->server.connection = connection_at(i);
             this->show();
         });
         return true;
     });
     pairing->registerClickAction([this](aurore::View*) {
+        klog::debug("library", "A: pairing, new {}, paired {}", this->is_new, !this->server.uid.empty());
         if (this->is_new) {
             ui::info("playshelf/pairing/save_first"_i18n);
             return true;
         }
         if (this->server.uid.empty()) {
             pairing_flow::start(this->server, [this](bool paired) {
+                klog::info("library", "pairing from the server screen: {}", paired ? "paired" : "not paired");
                 if (!paired) return;
                 for (const library::Server& s : library::load_servers())
                     if (s.id == this->server.id) this->server = s;
@@ -87,6 +95,7 @@ void ServerActivity::onContentAvailable()
             return true;
         }
         ui::confirm("playshelf/pairing/forget_body"_i18n, "playshelf/pairing/forget"_i18n, [this]() {
+            klog::info("library", "pairing forgotten from the server screen");
             pairing_flow::unpair(this->server);
             this->server.uid.clear();
             this->show();
@@ -94,10 +103,12 @@ void ServerActivity::onContentAvailable()
         return true;
     });
     save_cell->registerClickAction([this](aurore::View*) {
+        klog::info("library", "A: save the server");
         this->save();
         return true;
     });
     delete_cell->registerClickAction([this](aurore::View*) {
+        klog::info("library", "A: delete the server");
         this->remove();
         return true;
     });
@@ -112,6 +123,8 @@ void ServerActivity::onContentAvailable()
 
 void ServerActivity::show()
 {
+    klog::verbose("library", "server screen refreshed: LAN {}, WAN {}, paired {}", !this->server.lan_url.empty(),
+                  !this->server.wan_url.empty(), !this->server.uid.empty());
     ui::set_detail(name, or_none(this->server.name));
     ui::set_detail(lan, or_none(this->server.lan_url));
     ui::set_detail(wan, or_none(this->server.wan_url));
@@ -125,12 +138,15 @@ void ServerActivity::ask_url(std::string* url)
     ui::prompt_text("playshelf/library/url_header"_i18n, initial, 1024, [this, url](const std::string& text) {
         std::string value = text == "https://" ? "" : text;
         while (!value.empty() && value.back() == ' ') value.pop_back();
+        klog::debug("library", "address typed: {} char(s)", value.size());
         if (!value.empty() && (value.size() <= 8 || !value.starts_with("https://"))) {
+            klog::warn("library", "address refused: not an https address");
             ui::error("playshelf/library/https_only"_i18n);
             return;
         }
         // Another server at this address: the pairing was with the other.
         if (value != *url && !this->server.uid.empty()) {
+            klog::info("library", "address changed: pairing dropped");
             pairing_flow::unpair(this->server);
             this->server.uid.clear();
         }
@@ -141,8 +157,12 @@ void ServerActivity::ask_url(std::string* url)
 
 void ServerActivity::save()
 {
-    if (ui::refuse_read_only()) return;
+    if (ui::refuse_read_only()) {
+        klog::warn("library", "server save refused: read-only mode");
+        return;
+    }
     if (!library::check_server(this->server).empty()) {
+        klog::warn("library", "server save refused: {}", library::check_server(this->server));
         ui::error("playshelf/library/need_address"_i18n);
         return;
     }
@@ -156,16 +176,21 @@ void ServerActivity::save()
         }
     if (!found) {
         if (all.size() >= library::MAX_SERVERS) {
+            klog::warn("library", "server save refused: {} server(s) is the maximum", all.size());
             ui::error("playshelf/library/too_many"_i18n);
             return;
         }
         all.push_back(this->server);
     }
     std::string why;
-    if (!library::save_servers(all, &why)) {
+    const bool  saved_ok = library::save_servers(all, &why);
+    klog::debug("library", "servers saved: {}, {} server(s), new {}", saved_ok ? "ok" : "failed", all.size(), !found);
+    if (!saved_ok) {
+        klog::error("library", "servers not saved: {}", why);
         ui::error("playshelf/library/save_failed"_i18n, why);
         return;
     }
+    klog::info("library", "server {}: {} server(s) now", found ? "updated" : "added", all.size());
     const std::string id = this->server.id;
     auto              done = this->saved;
     const library::Server paired = this->server;
@@ -178,9 +203,13 @@ void ServerActivity::save()
 
 void ServerActivity::remove()
 {
-    if (ui::refuse_read_only()) return;
+    if (ui::refuse_read_only()) {
+        klog::warn("library", "server removal refused: read-only mode");
+        return;
+    }
     ui::confirm_danger(aurore::getStr("playshelf/library/delete_body", this->server.name), "playshelf/library/delete"_i18n,
                        [this]() {
+                           klog::debug("library", "removing a server");
                            pairing_flow::unpair(this->server);
                            std::vector<library::Server> all = library::load_servers();
                            std::vector<library::Server> kept;
@@ -188,9 +217,11 @@ void ServerActivity::remove()
                                if (s.id != this->server.id) kept.push_back(s);
                            std::string why;
                            if (!library::save_servers(kept, &why)) {
+                               klog::error("library", "servers not saved after a removal: {}", why);
                                ui::error("playshelf/library/save_failed"_i18n, why);
                                return;
                            }
+                           klog::info("library", "server removed: {} server(s) left", kept.size());
                            auto done = this->saved;
                            aurore::Application::popActivity(aurore::TransitionAnimation::FADE, [done]() {
                                if (done) done("");

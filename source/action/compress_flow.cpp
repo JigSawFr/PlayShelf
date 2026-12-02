@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <format>
 #include <memory>
@@ -26,6 +27,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/cpu_boost.hpp"
+#include "util/klog.hpp"
 #include "util/paths.hpp"
 #include "util/title_id.hpp"
 
@@ -61,12 +63,23 @@ class SdJournal : public JournalStore
     std::optional<std::string> load() override
     {
         std::string text;
-        if (!paths::read_file(path(), text)) return std::nullopt;
+        if (!paths::read_file(path(), text)) {
+            klog::verbose("compress", "journal: none to read");
+            return std::nullopt;
+        }
+        klog::debug("compress", "journal read: {} byte(s)", text.size());
         return text;
     }
-    bool save(const std::string& text) override { return paths::atomic_write(path(), text); }
+    bool save(const std::string& text) override
+    {
+        const bool ok = paths::atomic_write(path(), text);
+        klog::verbose("compress", "journal written: {} byte(s), {}", text.size(), ok ? "ok" : "failed");
+        if (!ok) klog::warn("compress", "journal not written ({} byte(s))", text.size());
+        return ok;
+    }
     void clear() override
     {
+        klog::debug("compress", "journal cleared");
         std::remove(path().c_str());
         std::remove((path() + ".tmp").c_str());
         std::remove((path() + ".part").c_str());
@@ -100,15 +113,18 @@ std::string stage_text(CompressStage s)
 
 void log_failed(const std::string& what, const std::string& why)
 {
+    klog::error("compress", "{} failed: {}", what, why);
     aurore::Logger::warning("compress: {}: {}", what, why);
 }
 
 // The user's decision on a compressed game that waits for one.
 void decide(const std::string& name, const std::function<void()>& keep, const std::function<void()>& revert)
 {
+    klog::info("compress", "a compressed game waits for a decision");
     ui::pick(aurore::getStr("playshelf/compress/decide", name),
              { "playshelf/compress/decide_later"_i18n, "playshelf/compress/decide_keep"_i18n, "playshelf/compress/decide_revert"_i18n },
              0, [keep, revert](int i) {
+                 klog::info("compress", "decision: {}", i == 1 ? "keep" : i == 2 ? "revert" : "later");
                  if (i == 1) keep();
                  else if (i == 2) revert();
              });
@@ -116,10 +132,12 @@ void decide(const std::string& name, const std::function<void()>& keep, const st
 
 void keep_session(const std::shared_ptr<Session>& s)
 {
+    klog::debug("compress", "keep: {:016X}", s->game);
     ui::in_background("compress-keep", [s]() {
         const Done d = s->engine->keep();
         aurore::sync([s, d]() {
             if (d) {
+                klog::info("compress", "{:016X} kept compressed", s->game);
                 rebuilt::note({ { s->game, true } });
                 ui::info(aurore::getStr("playshelf/compress/kept", s->name));
             } else {
@@ -132,9 +150,11 @@ void keep_session(const std::shared_ptr<Session>& s)
 
 void revert_session(const std::shared_ptr<Session>& s)
 {
+    klog::debug("compress", "revert: {:016X}", s->game);
     ui::in_background("compress-revert", [s]() {
         const Done d = s->engine->revert();
         aurore::sync([s, d]() {
+            if (d) klog::info("compress", "{:016X} reverted", s->game);
             if (d) ui::info(aurore::getStr("playshelf/compress/reverted", s->name));
             else {
                 log_failed("revert", d.error());
@@ -146,6 +166,7 @@ void revert_session(const std::shared_ptr<Session>& s)
 
 void after_run(const std::shared_ptr<Session>& s)
 {
+    klog::info("compress", "{:016X}: compression done", s->game);
     ui::info(aurore::getStr("playshelf/compress/done", s->name));
     decide(s->name, [s]() { keep_session(s); }, [s]() { revert_session(s); });
 }
@@ -154,16 +175,24 @@ void run_session(const std::shared_ptr<Session>& s)
 {
     s->cancel = false;
     s->percent = -1;
+    klog::info("compress", "{:016X}: compression starts, {} thread(s)", s->game, config::get().compress_threads);
     s->dialog = std::make_shared<Progress>("playshelf/compress/compressing"_i18n, s->name, &s->cancel);
     ui::in_background("compress-run", [s]() {
         cpu_boost::Guard boost(config::get().cpu_boost);
+        const auto t_start = std::chrono::steady_clock::now();
         const Done d = s->engine->run();
+        klog::debug("compress", "run took {} ms: {}",
+                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t_start).count(),
+                    d ? "ok" : d.error());
         aurore::sync([s, d]() {
             const bool cancelled = s->cancel.load();
             if (s->dialog) s->dialog->close();
             s->dialog.reset();
             if (d) after_run(s);
-            else if (cancelled) ui::notify("playshelf/compress/cancelled"_i18n);
+            else if (cancelled) {
+                klog::info("compress", "{:016X}: cancelled", s->game);
+                ui::notify("playshelf/compress/cancelled"_i18n);
+            }
             else {
                 log_failed("run", d.error());
                 ui::error(aurore::getStr("playshelf/compress/failed", s->name), d.error() + "playshelf/compress/failed_tail"_i18n);
@@ -175,6 +204,9 @@ void run_session(const std::shared_ptr<Session>& s)
 void confirm_session(const std::shared_ptr<Session>& s, bool merges)
 {
     const CompressReport& r = s->engine->report();
+    klog::info("compress", "{:016X}: measured, program {} -> {} byte(s) ({}%), needs {}, free {}, merges update {}",
+               s->game,
+               r.program_before, r.program_after, r.saving_percent(), r.needed, r.free_space, merges);
     ui::confirm(aurore::getStr("playshelf/compress/confirm", s->name, mb_text(r.program_before), mb_text(r.program_after),
                                r.saving_percent(), merges ? "playshelf/compress/with_update"_i18n : std::string(), mb_text(r.needed),
                                mb_text(r.free_space)),
@@ -187,9 +219,11 @@ void prepare(const installed_flow::Game& g)
     s->game = g.game.id;
     s->name = g.name.empty() ? title_id::text(g.game.id) : g.name;
     const bool merges = g.game.update != 0;
+    klog::info("compress", "{:016X}: measuring (version {}, update {})", g.game.id, g.game.version, g.game.update);
     s->dialog = std::make_shared<Progress>("playshelf/compress/st_measuring"_i18n, s->name, &s->cancel);
     const MetaKey base{ g.game.id, g.game.version, MetaType::Application };
     ui::in_background("compress-prepare", [s, base, merges, update = g.game.update]() {
+        const auto  t_start = std::chrono::steady_clock::now();
         std::string why;
         if (!s->console.ok()) why = s->console.error();
         else if (const auto keys = core_keys(); !keys) why = keys.error();
@@ -197,12 +231,14 @@ void prepare(const installed_flow::Game& g)
             s->keys = *keys;
             CompressOptions options;
             options.threads = (unsigned)config::get().compress_threads;
+            klog::debug("compress", "prepare: {} thread(s), merge update {}", options.threads, merges);
             if (merges) options.merge_update = MetaKey{ base.id | 0x800, update, MetaType::Patch };
             CompressCallbacks cb;
             cb.cancel = &s->cancel;
             cb.progress = [s](CompressStage stage, uint64_t done, uint64_t total) {
                 const int now = total ? (int)std::min<uint64_t>(100, done * 100 / total) : 0;
                 if (now == s->percent.exchange(now)) return;
+                klog::verbose("compress", "{} {}% ({} / {} byte(s))", (int)stage, now, done, total);
                 aurore::sync([s, stage, done, total]() {
                     if (s->dialog) s->dialog->show(stage_text(stage), done, total);
                 });
@@ -210,11 +246,15 @@ void prepare(const installed_flow::Game& g)
             s->engine = std::make_unique<TitleCompressor>(s->console, s->keys, s->journal, lz4_compress, lz4_decompress, base, options, cb);
             if (const Done d = s->engine->prepare(); !d) why = d.error();
         }
+        klog::debug("compress", "prepare took {} ms: {}",
+                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t_start).count(),
+                    why.empty() ? "ok" : why);
         aurore::sync([s, why, merges]() {
             const bool cancelled = s->cancel.load();
             if (s->dialog) s->dialog->close();
             s->dialog.reset();
             if (!why.empty()) {
+                if (cancelled) klog::info("compress", "measuring cancelled");
                 if (!cancelled) {
                     log_failed("prepare", why);
                     ui::error(aurore::getStr("playshelf/compress/cannot", s->name), why);
@@ -229,7 +269,11 @@ void prepare(const installed_flow::Game& g)
 
 void open()
 {
-    if (ui::refuse_read_only()) return;
+    klog::debug("compress", "open: the list of games");
+    if (ui::refuse_read_only()) {
+        klog::info("compress", "open refused: read-only mode");
+        return;
+    }
     const auto games = installed_flow::games();
     std::vector<size_t>      shown;
     std::vector<std::string> labels;
@@ -242,23 +286,34 @@ void open()
                              (g.game.update ? "playshelf/compress/plus_update"_i18n : ""));
         }
     }
+    klog::debug("compress", "open: {} game(s) can be compressed", shown.size());
     if (shown.empty()) {
+        klog::warn("compress", "open: no installed game known");
         ui::error("playshelf/compress/title"_i18n, "playshelf/compress/none_known"_i18n);
         return;
     }
     const patches::Report& report = ui::patch_report();
     if (const std::string why = compress_logic::signature_blocker(report); !why.empty()) {
+        klog::warn("compress", "open: blocked by signature patches: {}", why);
         ui::error("playshelf/compress/title"_i18n, why);
         return;
     }
-    ui::pick("playshelf/compress/which"_i18n, labels, 0, [games, shown](int i) { prepare((*games)[shown[(size_t)i]]); });
+    ui::pick("playshelf/compress/which"_i18n, labels, 0, [games, shown](int i) {
+        klog::info("compress", "game picked: {} of {}", i + 1, shown.size());
+        prepare((*games)[shown[(size_t)i]]);
+    });
 }
 
 void open_game(uint64_t id)
 {
-    if (ui::refuse_read_only()) return;
+    klog::debug("compress", "open_game {:016X}", id);
+    if (ui::refuse_read_only()) {
+        klog::info("compress", "open_game refused: read-only mode");
+        return;
+    }
     const patches::Report& report = ui::patch_report();
     if (const std::string why = compress_logic::signature_blocker(report); !why.empty()) {
+        klog::warn("compress", "open_game: blocked by signature patches: {}", why);
         ui::error("playshelf/compress/title"_i18n, why);
         return;
     }
@@ -270,12 +325,17 @@ void open_game(uint64_t id)
             }
         }
     }
+    klog::warn("compress", "open_game: {:016X} is not an installed base game", id);
     ui::error("playshelf/compress/title"_i18n, "playshelf/compress/none_known"_i18n);
 }
 
 void recover_at_start()
 {
-    if (!paths::exists_or_pending(SdJournal::path())) return;
+    if (!paths::exists_or_pending(SdJournal::path())) {
+        klog::verbose("compress", "recover: no journal, nothing left");
+        return;
+    }
+    klog::info("compress", "recover: a journal was left, reading it");
     ui::in_background("compress-recover", []() {
         CoreConsole console(CoreStorage_Sd);
         SdJournal   journal;
@@ -284,6 +344,7 @@ void recover_at_start()
             return;
         }
         const auto left = TitleCompressor::recover(console, journal);
+        klog::debug("compress", "recover: {}", left ? "journal read" : left.error());
         if (!left) {
             log_failed("recover", left.error());
             aurore::sync([why = left.error()]() { ui::error("playshelf/compress/left_failed"_i18n, why); });
@@ -292,10 +353,12 @@ void recover_at_start()
         const TitleCompressor::Left found = *left;
         aurore::sync([found]() {
             if (found.found == TitleCompressor::Found::CleanedUp) {
+                klog::info("compress", "recover: an unfinished compression undone");
                 ui::info("playshelf/compress/left_undone"_i18n);
             } else if (found.found == TitleCompressor::Found::AwaitingDecision) {
                 const std::string name = title_id::text(found.key.id);
                 const uint64_t    id = found.key.id;
+                klog::info("compress", "recover: {:016X} waits for a decision", id);
                 decide(
                     name,
                     [id, name]() {

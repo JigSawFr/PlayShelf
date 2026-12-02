@@ -2,7 +2,11 @@
 #include "titledb/pack.hpp"
 
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <cstring>
+
+#include "util/klog.hpp"
 
 namespace titledb
 {
@@ -44,14 +48,17 @@ bool header(FILE* f, const char* magic, uint32_t entry_size, uint32_t* count, ui
     uint8_t h[HEADER];
     if (!read_at(f, 0, h, sizeof h)) {
         if (why) *why = "too short";
+        klog::warn("titledb", "pack: header unreadable (too short)");
         return false;
     }
     if (std::memcmp(h, magic, 8) != 0) {
         if (why) *why = "not a pack of this kind";
+        klog::warn("titledb", "pack: wrong magic, not a pack of this kind");
         return false;
     }
     if (le32(h + 8) != 1 || le32(h + 12) != entry_size) {
         if (why) *why = "a pack version not known";
+        klog::warn("titledb", "pack: version {} / entry size {} not known", le32(h + 8), le32(h + 12));
         return false;
     }
     *count = le32(h + 16);
@@ -90,11 +97,13 @@ TitlePack::~TitlePack()
 
 bool TitlePack::open(const std::string& path, std::string* why)
 {
+    const auto t0 = std::chrono::steady_clock::now();
     this->index.clear();
     if (this->file) std::fclose(this->file);
     this->file = std::fopen(path.c_str(), "rb");
     if (!this->file) {
         if (why) *why = "cannot be opened";
+        klog::warn("titledb", "titles pack: cannot be opened (errno {})", errno);
         return false;
     }
     uint32_t count = 0;
@@ -103,11 +112,13 @@ bool TitlePack::open(const std::string& path, std::string* why)
     const uint64_t table = (uint64_t)count * TITLE_ENTRY;
     if (table > MAX_INDEX || this->strings < HEADER + table || this->strings > this->file_size) {
         if (why) *why = "an index that does not hold together";
+        klog::warn("titledb", "titles pack: index does not hold together ({} entries, file {} bytes)", count, this->file_size);
         return false;
     }
     std::vector<uint8_t> raw((size_t)table);
     if (!read_at(this->file, HEADER, raw.data(), raw.size())) {
         if (why) *why = "too short";
+        klog::warn("titledb", "titles pack: index unreadable (too short)");
         return false;
     }
     this->index.reserve(count);
@@ -124,6 +135,8 @@ bool TitlePack::open(const std::string& path, std::string* why)
         if (e.id) this->index.push_back(e);
     }
     std::stable_sort(this->index.begin(), this->index.end(), [](const Entry& a, const Entry& b) { return a.id < b.id; });
+    klog::debug("titledb", "titles pack opened: {} of {} entries kept, {} bytes, {} ms", this->index.size(), count,
+                this->file_size, (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
@@ -155,16 +168,20 @@ std::optional<Title> TitlePack::find(uint64_t id) const
 
 void TitlePack::released(uint32_t from, uint32_t to, size_t max, std::vector<uint64_t>* out) const
 {
+    const size_t before = out->size();
     for (const Entry& e : this->index) {
-        if (out->size() >= max) return;
+        if (out->size() >= max) break;
         // A base game's id: ends in 000, bit 12 clear.
         if ((e.id & 0x1FFF) || !(e.flags & HAS_DATE) || !(e.flags & HAS_NAME)) continue;
         if (e.release_date >= from && e.release_date <= to) out->push_back(e.id);
     }
+    klog::debug("titledb", "released {}..{}: {} games from {} entries", from, to, out->size() - before, this->index.size());
 }
 
 void TitlePack::each_base_name(const std::function<bool(uint64_t, const std::string&)>& each) const
 {
+    const auto t0 = std::chrono::steady_clock::now();
+    size_t     visited = 0;
     for (const Entry& e : this->index) {
         // A base game: its id ends in 000, bit 12 clear (an add-on's set).
         if ((e.id & 0xfff) || ((e.id >> 12) & 1) || !(e.flags & HAS_NAME)) continue;
@@ -173,8 +190,10 @@ void TitlePack::each_base_name(const std::function<bool(uint64_t, const std::str
             const std::lock_guard<std::mutex> g(this->lock);
             name = this->read_string(e.name);
         }
-        if (!name.empty() && !each(e.id, name)) return;
+        visited++;
+        if (!name.empty() && !each(e.id, name)) break;
     }
+    klog::debug("titledb", "base names walked: {} of {} entries in {} ms", visited, this->index.size(), (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
 }
 
 IconPack::~IconPack()
@@ -184,11 +203,13 @@ IconPack::~IconPack()
 
 bool IconPack::open(const std::string& path, std::string* why)
 {
+    const auto t0 = std::chrono::steady_clock::now();
     this->index.clear();
     if (this->file) std::fclose(this->file);
     this->file = std::fopen(path.c_str(), "rb");
     if (!this->file) {
         if (why) *why = "cannot be opened";
+        klog::warn("titledb", "icons pack: cannot be opened (errno {})", errno);
         return false;
     }
     uint32_t count = 0;
@@ -197,11 +218,13 @@ bool IconPack::open(const std::string& path, std::string* why)
     const uint64_t table = (uint64_t)count * ICON_ENTRY;
     if (table > MAX_INDEX || this->data < HEADER + table || this->data > file_size) {
         if (why) *why = "an index that does not hold together";
+        klog::warn("titledb", "icons pack: index does not hold together ({} entries, file {} bytes)", count, file_size);
         return false;
     }
     std::vector<uint8_t> raw((size_t)table);
     if (!read_at(this->file, HEADER, raw.data(), raw.size())) {
         if (why) *why = "too short";
+        klog::warn("titledb", "icons pack: index unreadable (too short)");
         return false;
     }
     this->index.reserve(count);
@@ -219,6 +242,8 @@ bool IconPack::open(const std::string& path, std::string* why)
         this->index.push_back(e);
     }
     std::stable_sort(this->index.begin(), this->index.end(), [](const Entry& a, const Entry& b) { return a.id < b.id; });
+    klog::debug("titledb", "icons pack opened: {} of {} entries kept, {} bytes, {} ms", this->index.size(), count, file_size,
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
@@ -239,7 +264,11 @@ bool IconPack::find(uint64_t id, std::vector<uint8_t>* bytes, std::string* ext) 
     if (!e) return false;
     bytes->resize(e->size);
     const std::lock_guard<std::mutex> g(this->lock);
-    if (!read_at(this->file, this->data + e->offset, bytes->data(), bytes->size())) return false;
+    if (!read_at(this->file, this->data + e->offset, bytes->data(), bytes->size())) {
+        klog::warn("titledb", "icon {:016X}: read failed ({} bytes)", id, e->size);
+        return false;
+    }
+    klog::verbose("titledb", "icon {:016X}: {} bytes read", id, e->size);
     if (ext) {
         *ext = e->ext;
         for (char& c : *ext) c = (char)std::tolower((unsigned char)c);

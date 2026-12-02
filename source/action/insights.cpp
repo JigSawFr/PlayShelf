@@ -2,6 +2,7 @@
 #include "action/insights.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <ctime>
 #include <format>
 #include <map>
@@ -24,6 +25,7 @@
 #include "library/seen.hpp"
 #include "library/servers.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 #include "util/listeners.hpp"
 #include "util/paths.hpp"
 #include "util/title_id.hpp"
@@ -112,7 +114,11 @@ void tell()
 // The seen book written, off the UI thread.
 void save_seen()
 {
-    if (s_seen_newer) return;
+    if (s_seen_newer) {
+        klog::warn("insights", "seen.json not saved: the file is from a newer build");
+        return;
+    }
+    klog::debug("insights", "seen.json save queued");
     ui::save_later("seen", seen_file(), s_seen.to_json());
 }
 
@@ -124,7 +130,9 @@ void note_seen(const library_flow::Loaded& l)
     ids.reserve(l.titles.size());
     for (const library::Title& t : l.titles)
         if (t.id) ids.push_back(t.id);
-    if (s_seen.note(l.server.id, ids, today())) save_seen();
+    const bool changed = s_seen.note(l.server.id, ids, today());
+    klog::debug("insights", "seen book: catalogue of {} titles noted, {}", ids.size(), changed ? "changed" : "no change");
+    if (changed) save_seen();
 }
 
 void make();
@@ -133,8 +141,12 @@ void make();
 // (Nlib API's facts come a few at a time).
 void soon()
 {
-    if (s_pending) return;
+    if (s_pending) {
+        klog::verbose("insights", "soon: a make is already pending");
+        return;
+    }
     s_pending = true;
+    klog::verbose("insights", "soon: make in 300 ms");
     aurore::delay(300, []() {
         aurore::sync([]() {
             s_pending = false;
@@ -146,16 +158,21 @@ void soon()
 // The next server whose catalogue was not asked yet, read.
 void read_next()
 {
-    if (library_flow::loading()) return;
+    if (library_flow::loading()) {
+        klog::verbose("insights", "read_next: a catalogue is loading, waiting");
+        return;
+    }
     for (const library::Server& s : library::load_servers()) {
         if (library_flow::loaded(s.id) || s_tried.contains(s.id)) continue;
         s_tried.insert(s.id);
+        klog::debug("insights", "read_next: catalogue {} of {} asked", s_tried.size(), library::load_servers().size());
         library_flow::load(s, [](const std::shared_ptr<const library_flow::Loaded>&, const std::string&) {
             soon();
             read_next();
         });
         return;
     }
+    klog::debug("insights", "read_next: every server's catalogue was asked ({})", s_tried.size());
 }
 
 // The newest update of `t`'s catalogue, -1 when it has none.
@@ -166,9 +183,11 @@ long newest_update(const library::Title& t)
 
 void make()
 {
+    const auto  t0 = std::chrono::steady_clock::now();
     auto        out = std::make_shared<Snapshot>();
     Snapshot&   s = *out;
     const auto  all = catalogues();
+    klog::debug("insights", "make: start, {} catalogue(s) read", all.size());
     for (const auto& l : all) note_seen(*l);
     const auto  installed = library_flow::installed();
     const auto  games = installed_flow::games();
@@ -189,6 +208,7 @@ void make()
             at.push_back({ l, i });
         }
     s.server_games = every.size();
+    klog::debug("insights", "make: {} distinct server games ({} ids with their servers)", every.size(), where.size());
 
     // A game's catalogue, the first server's that has it.
     auto found_in = [&where](uint64_t id) {
@@ -246,6 +266,8 @@ void make()
                     together.push_back({ (int)std::to_underlying(how) * 1000 + r.score, Played{ g, name_of(g.game.id, g.name), found, (int)std::to_underlying(how) } });
             }
         }
+    klog::debug("insights", "make: console {} games, {} never played, {} updates, {} DLCs missing, {} behind titledb, {} idle",
+                s.console_games, s.never_played, s.updates, s.dlcs, s.missing.size(), s.idle.size());
     std::stable_sort(getting.begin(), getting.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     for (const auto& g : getting) s.to_get.push_back(g.second);
     s.to_get_games = s.to_get.size();
@@ -275,6 +297,8 @@ void make()
         const uint64_t id = library::base_of(p.title().id);
         return !std::ranges::contains(unwanted, id) && !owned_games.contains(editions->game_of(id));
     };
+
+    klog::debug("insights", "make: {} not interested, {} owned editions", unwanted.size(), owned_games.size());
 
     // The servers' games the console has not (no demos): by date, by when
     // they came, by how well known they are.
@@ -315,6 +339,9 @@ void make()
         const int x = reach->share(library::base_of(a.title().id), language), y = reach->share(library::base_of(b.title().id), language);
         return x != y ? x > y : popular_flow::of(a.title().id).score > popular_flow::of(b.title().id).score;
     });
+    klog::debug("insights", "make: not on the console {} (newest {}, month {}, added {}, popular {}, trending {}, local {})",
+                fresh.size(), s.newest.size(), s.month.size(), s.added.size(), s.popular.size(), s.trending.size(),
+                s.local.size());
     for (auto* row : { &s.newest, &s.month, &s.added, &s.popular, &s.trending, &s.local }) {
         one_per_game(*row, *editions, [](const Pick& p) { return p.title().id; });
         if (row->size() > ROW) row->resize(ROW);
@@ -341,6 +368,9 @@ void make()
         for (library::Suggestion& sug :
              library::recommend(owned, candidates, genres, *similar, *signals, unwanted, to_day, ROW, *editions))
             s.like.push_back({ by_id[sug.id], std::move(sug.reason) });
+        klog::debug("insights", "make: recommend {} candidates -> {} suggestions", candidates.size(), s.like.size());
+        if (klog::enabled(session_log::VERBOSE))
+            for (const Suggested& l : s.like) klog::verbose("insights", "  like {:016X}", l.pick.title().id);
     }
 
     // In the series of the console's games: the most played game's series first.
@@ -372,6 +402,7 @@ void make()
             },
             [](uint64_t id) { return popular_flow::of(id).score; }, ROW);
         for (const library::SeriesGame& g : gaps) s.gaps.push_back({ g.id, g.name, g.series });
+        klog::debug("insights", "make: series, {} of mine, {} in servers, {} gaps", mine.size(), s.series.size(), s.gaps.size());
     }
 
     // Coming out in the next two months (the title databases and Atlas'
@@ -392,6 +423,7 @@ void make()
             if (a.date < first || a.date > last || where.contains(id) || !seen.insert(id).second) continue;
             s.coming.push_back({ id, a.name, "", a.date });
         }
+        klog::debug("insights", "make: upcoming window {}..{}, {} candidates before the cut", first, last, s.coming.size());
     }
     auto hypes_of = [](uint64_t id) {
         const auto* a = popular_flow::upcoming()->find(id);
@@ -403,6 +435,7 @@ void make()
         const int x = popular_flow::of(a.id).score, y = popular_flow::of(b.id).score;
         return x != y ? x > y : a.date < b.date;
     });
+    klog::debug("insights", "make: coming {} candidates", s.coming.size());
     if (s.coming.size() > ROW) s.coming.resize(ROW);
     std::stable_sort(s.coming.begin(), s.coming.end(), [](const Coming& a, const Coming& b) { return a.date < b.date; });
 
@@ -419,11 +452,17 @@ void make()
         s.wished.push_back(std::move(w));
     }
     std::stable_partition(s.wished.begin(), s.wished.end(), [](const Wished& w) { return w.found.data && !w.installed; });
-    if (!unnamed.empty()) nlib_flow::enrich(unnamed);
+    if (!unnamed.empty()) {
+        klog::debug("insights", "make: {} wished games without a name, asking Nlib API", unnamed.size());
+        nlib_flow::enrich(unnamed);
+    }
 
     for (const download::Job& j : download_flow::jobs())
         if (j.state != download::State::Done) s.downloads++;
 
+    klog::info("insights", "snapshot made: {} console games, {} server games, {} to get, {} wished, {} downloads, {} ms",
+               s.console_games, s.server_games, s.to_get_games, s.wished.size(), s.downloads,
+               std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     s_now = out;
     tell();
 }
@@ -433,13 +472,19 @@ void start()
 {
     if (s_started) return;
     s_started = true;
+    klog::info("insights", "start");
     {
         std::string text;
         if (paths::read_file(seen_file(), text) && library::SeenBook::newer(text)) {
             aurore::Logger::warning("insights: {} is from a newer PlayShelf, left as it is", seen_file());
+            klog::warn("insights", "seen.json is from a newer build, kept in memory only");
             s_seen_newer = true;
-        } else if (!text.empty() && !s_seen.from_json(text))
+        } else if (!text.empty() && !s_seen.from_json(text)) {
             aurore::Logger::warning("insights: {} not read", seen_file());
+            klog::warn("insights", "seen.json not read ({} bytes)", text.size());
+        } else {
+            klog::debug("insights", "seen.json read: {} bytes", text.size());
+        }
         s_seen_read = true;
     }
     // What changes what is made.
@@ -459,7 +504,10 @@ void start()
         }
         // The jobs and their states, not their progress. One more done: the
         // console's games read again.
-        if (key == s_jobs_key) return;
+        if (key == s_jobs_key) {
+            klog::verbose("insights", "downloads: only progress changed");
+            return;
+        }
         const std::string done_mark = ":" + std::to_string(std::to_underlying(download::State::Done)) + ";";
         const auto        done = [&done_mark](const std::string& k) {
             size_t n = 0;
@@ -468,6 +516,7 @@ void start()
         };
         const bool installed_one = done(key) > done(s_jobs_key);
         s_jobs_key = key;
+        klog::debug("insights", "downloads: jobs or states changed{}", installed_one ? ", one more done: games read again" : "");
         if (installed_one) installed_flow::read([](const std::shared_ptr<const std::vector<installed_flow::Game>>&) { soon(); });
         else soon();
     });
@@ -479,6 +528,7 @@ void start()
 
 void refresh()
 {
+    klog::debug("insights", "refresh");
     soon();
     read_next();
 }
@@ -490,7 +540,10 @@ std::shared_ptr<const Snapshot> now()
 
 void update_all()
 {
-    if (ui::refuse_read_only()) return;
+    if (ui::refuse_read_only()) {
+        klog::debug("insights", "update_all: refused, read-only mode");
+        return;
+    }
     // The newest update of each game that has one to get, the most played
     // game's first (to_get is in that order).
     const auto                                   installed = library_flow::installed();
@@ -499,10 +552,15 @@ void update_all()
     for (const Pick& p : s_now->to_get) {
         const library::TitleState st = library::state_of(p.title(), p.data->fetch.catalog, *installed);
         const long                u = newest_update(p.title());
-        if (!st.update_available || u < 0) continue;
+        if (!st.update_available || u < 0) {
+            klog::verbose("insights", "update_all: {:016X} skipped (update_available={}, newest={})", p.title().id,
+                          st.update_available, u);
+            continue;
+        }
         updates.push_back({ p, (size_t)u });
         bytes += p.data->fetch.catalog.items[(size_t)u].size;
     }
+    klog::info("insights", "update_all: {} update(s), {} bytes to confirm", updates.size(), bytes);
     if (updates.empty()) {
         ui::notify("playshelf/home/no_updates"_i18n);
         return;
@@ -513,6 +571,7 @@ void update_all()
     ui::confirm(body, "playshelf/home/update_all"_i18n, [updates]() {
         size_t added = 0;
         for (const auto& [p, item] : updates) added += library_flow::install(*p.data, { item });
+        klog::info("insights", "update_all confirmed: {} of {} update(s) queued", added, updates.size());
         if (added) ui::notify(aurore::getStr("playshelf/downloads/added", added), ui::Toast::Done);
         else ui::notify("playshelf/downloads/already"_i18n);
     });

@@ -7,6 +7,7 @@
 
 #include "install/aes.hpp"
 #include "install/bytes.hpp"
+#include "util/klog.hpp"
 #include "util/sha256.hpp"
 
 namespace install
@@ -136,8 +137,13 @@ struct ContentStream::Impl
             if (sec.present) first = std::min(first, sec.start);
         padded = first >= NCA_FULL_HEADER;
         head_rest = (size_t)(std::min<uint64_t>(first, NCA_FULL_HEADER) - NCA_HEADER);
+        klog::debug("install", "NCA header read: {} bytes, type {}, program {:016X}, body from {} ({})", h->size,
+                    h->content_type, h->program_id, first, padded ? "padded, may be an NCZ" : "plain");
         sha.update(buf);   // as published
-        if (h->distribution == 1) nca_make_download(buf.data(), header_key.data());
+        if (h->distribution == 1) {
+            klog::debug("install", "NCA header turned from gamecard to download distribution");
+            nca_make_download(buf.data(), header_key.data());
+        }
         return emit(buf.data(), buf.size(), why, true);
     }
 
@@ -172,8 +178,12 @@ struct ContentStream::Impl
                 std::memcpy(iv, e + 0x30, 8);   // the counter's upper half; Aes128Ctr adds offset / 16
                 s.ctr = std::make_unique<Aes128Ctr>(e + 0x20, iv);
             }
+            klog::verbose("install", "NCZ section {}: {} bytes at {}, crypto {}, counter offset {}", i, s.size,
+                          s.offset, s.crypto, s.counter_offset);
             sections.push_back(std::move(s));
         }
+        klog::debug("install", "NCZ sections read: {}{}", sections.size(),
+                    counter_offsets ? " (with counter offsets)" : "");
         std::vector<const Section*> sorted;
         sorted.reserve(sections.size());
         for (const Section& s : sections)
@@ -196,6 +206,7 @@ struct ContentStream::Impl
         }
         ZSTD_DCtx_reset(dctx, ZSTD_reset_session_only);
         if (zout.empty()) zout.resize(ZSTD_DStreamOutSize());
+        klog::verbose("install", "zstd stream started (output buffer {} bytes)", zout.size());
         return true;
     }
 
@@ -282,6 +293,7 @@ struct ContentStream::Impl
                 if (le64(buf.data()) == MAGIC_SECTN || le64(buf.data()) == MAGIC_SECT2) {
                     ncz = true;
                     counter_offsets = le64(buf.data()) == MAGIC_SECT2;
+                    klog::debug("install", "body is an NCZ ({})", counter_offsets ? "NCZSECT2" : "NCZSECTN");
                     phase = Phase::SectionsHead;
                     break;
                 }
@@ -322,8 +334,10 @@ struct ContentStream::Impl
                 if (!n && buf.size() < 8) return true;
                 if (!gather(buf, 8, &p, &n)) return true;
                 if (le64(buf.data()) == MAGIC_BLOCK) {
+                    klog::debug("install", "NCZ body is in blocks");
                     phase = Phase::BlockHead;
                 } else if (le32(buf.data()) == MAGIC_ZSTD) {
+                    klog::debug("install", "NCZ body is one zstd stream");
                     if (!start_zstd(why)) return false;
                     phase = Phase::Zstd;
                     std::vector<uint8_t> first;
@@ -353,6 +367,8 @@ struct ContentStream::Impl
                     return false;
                 }
                 block_size = 1ull << exponent;
+                klog::debug("install", "NCZBLOCK: {} blocks of {} bytes, {} bytes in all", block_count, block_size,
+                            block_total);
                 if (block_total != nca - NCA_FULL_HEADER || block_count != (block_total + block_size - 1) / block_size) {
                     *why = "NCZBLOCK sizes that do not add up to the NCA's";
                     return false;
@@ -447,6 +463,8 @@ struct ContentStream::Impl
             *why = "the content's SHA-256 differs from the content meta's";
             return false;
         }
+        klog::debug("install", "content stream finished: {} NCA bytes, hash {}", out,
+                    expected_hash ? "matches the content meta" : "not checked");
         return true;
     }
 };
@@ -468,11 +486,13 @@ bool ContentStream::feed(std::span<const uint8_t> data)
 {
     if (impl->phase == Impl::Phase::Failed) return false;
     if (impl->phase == Impl::Phase::Finished) {
+        klog::warn("install", "content stream: data after the end");
         err = "data after the end";
         impl->phase = Impl::Phase::Failed;
         return false;
     }
     if (!impl->feed(data.data(), data.size(), &err)) {
+        klog::warn("install", "content stream rejected its data at {} NCA bytes: {}", impl->out, err);
         impl->phase = Impl::Phase::Failed;
         return false;
     }
@@ -483,6 +503,7 @@ bool ContentStream::finish()
 {
     if (impl->phase == Impl::Phase::Failed) return false;
     if (!impl->finish(&err)) {
+        klog::warn("install", "content stream could not finish at {} NCA bytes: {}", impl->out, err);
         impl->phase = Impl::Phase::Failed;
         return false;
     }
@@ -502,7 +523,10 @@ std::optional<ContentStream::Checkpoint> ContentStream::checkpoint() const
 
 bool ContentStream::resume_at(const Checkpoint& at)
 {
-    if (impl->phase != Impl::Phase::Header || !impl->buf.empty()) return false;
+    if (impl->phase != Impl::Phase::Header || !impl->buf.empty()) {
+        klog::debug("install", "content stream: cannot resume, it has already started");
+        return false;
+    }
     // Within the body: past the header (and, for the system's layout, the 8 bytes that told it from a .ncz).
     if (at.offset < NCA_HEADER || at.offset > at.nca_size) return false;
     if (impl->expected_size && at.nca_size != impl->expected_size) return false;
@@ -510,7 +534,11 @@ bool ContentStream::resume_at(const Checkpoint& at)
     uint64_t hashed = 0;
     for (size_t i = Sha256::STATE_SIZE - 8; i < Sha256::STATE_SIZE; i++) hashed = hashed << 8 | at.sha[i];
     Sha256 sha;
-    if (hashed != at.offset || !sha.restore(at.sha)) return false;
+    if (hashed != at.offset || !sha.restore(at.sha)) {
+        klog::warn("install", "content stream: the checkpoint at {} does not hold", at.offset);
+        return false;
+    }
+    klog::debug("install", "content stream resumed at {} of {} bytes", at.offset, at.nca_size);
     impl->sha = sha;
     impl->nca = at.nca_size;
     impl->out = at.offset;

@@ -36,6 +36,7 @@
 #include "util/cpu_boost.hpp"
 #include "util/crypto_backend.hpp"
 #include "util/http.hpp"
+#include "util/klog.hpp"
 #include "util/listeners.hpp"
 #include "util/paths.hpp"
 #include "util/patches.hpp"
@@ -91,7 +92,10 @@ uint64_t sd_free()
 {
     paths::ensure_dir(ahead_dir());
     struct statvfs fs;
-    return statvfs(ahead_dir().c_str(), &fs) == 0 ? (uint64_t)fs.f_bavail * fs.f_frsize : 0;
+    const bool     ok = statvfs(ahead_dir().c_str(), &fs) == 0;
+    const uint64_t free_bytes = ok ? (uint64_t)fs.f_bavail * fs.f_frsize : 0;
+    klog::verbose("download", "SD free space: {} byte(s) (statvfs {})", free_bytes, ok ? "ok" : "failed");
+    return free_bytes;
 }
 
 double now_seconds()
@@ -115,14 +119,21 @@ void changed()
 void save()
 {
     const std::vector<download::Job> copy = s_jobs;
+    klog::verbose("download", "queue save asked: {} job(s)", copy.size());
     ui::write_later("queue", [copy]() {
         std::string why;
-        if (!download::save_queue(copy, &why)) aurore::Logger::warning("downloads: the queue could not be saved: {}", why);
+        if (!download::save_queue(copy, &why)) {
+            klog::warn("download", "queue not saved ({} job(s)): {}", copy.size(), why);
+            aurore::Logger::warning("downloads: the queue could not be saved: {}", why);
+        } else {
+            klog::debug("download", "queue saved: {} job(s)", copy.size());
+        }
     }, download::queue_file());
 }
 
 void awake(bool on)
 {
+    klog::debug("download", "awake {} (keep_awake setting {})", on, config::get().keep_awake);
     core_keep_awake(on && config::get().keep_awake);
     screen_flow::active(on && config::get().keep_awake);
 }
@@ -130,9 +141,13 @@ void awake(bool on)
 // The job's server, when it is still there.
 std::optional<library::Server> server_for(const download::Job& job)
 {
-    if (job.server_id.empty()) return std::nullopt;
+    if (job.server_id.empty()) {
+        klog::verbose("download", "job {}: no server id", job.id);
+        return std::nullopt;
+    }
     const std::vector<library::Server> servers = library::load_servers();
     const library::Server*             s = library::find_server(servers, job.server_id);
+    if (!s) klog::warn("download", "job {}: its server is gone ({} server(s) known)", job.id, servers.size());
     return s ? std::optional<library::Server>(*s) : std::nullopt;
 }
 
@@ -147,6 +162,7 @@ void retry_due()
     for (download::Job& j : s_jobs)
         if (j.state == download::State::Failed && j.retry_at > 0 && j.retry_at <= now) {
             aurore::Logger::info("downloads: {} tried again ({} of {})", j.name, j.attempts, download::RETRIES);
+            klog::info("download", "job {} tried again ({} of {})", j.id, j.attempts, download::RETRIES);
             j.retry_at = 0;
             j.state = download::State::Waiting;
             any = true;
@@ -167,6 +183,7 @@ void tick()
         return;
     }
     s_ticking = true;
+    klog::verbose("download", "tick: running {}, waiting for a retry {}", !s_running.empty(), waiting_retry);
     retry_due();
     const bool quiet = !s_running.empty() && now_seconds() - s_last_byte >= download::QUIET_SHOWN;
     if (quiet || waiting_retry) changed();
@@ -184,10 +201,12 @@ void drop_ahead(const std::string& id)
 {
     const auto it = s_ahead.find(id);
     if (it != s_ahead.end() && it->second.running) {
+        klog::debug("download", "fetch ahead of {}: dropped when its worker ends", id);
         it->second.drop = true;
         *it->second.stop = true;
         return;
     }
+    klog::debug("download", "fetch ahead of {}: dropped now", id);
     s_ahead.erase(id);
     std::remove(ahead_path(id).c_str());
 }
@@ -201,6 +220,8 @@ void ahead_ended(const std::string& id, uint64_t have, uint64_t total, const std
     a.running = false;
     a.have = have;
     if (total) a.total = total;
+    klog::debug("download", "fetch ahead of {} ended: {} of {} byte(s), {}", id, have, a.total,
+                why.empty() ? "ok" : why);
     if (a.drop || !find(id)) {
         drop_ahead(id);
     } else if (!why.empty() && why != "cancelled") {
@@ -222,16 +243,27 @@ void ahead_ended(const std::string& id, uint64_t have, uint64_t total, const std
 void fetch_ahead()
 {
     const int count = config::get().prefetch;
-    if (count <= 0 || s_running.empty()) return;
+    if (count <= 0 || s_running.empty()) {
+        klog::verbose("download", "fetch ahead: nothing to do (prefetch {}, running {})", count, !s_running.empty());
+        return;
+    }
     const uint64_t reserve = s_live.total > s_live.done ? s_live.total - s_live.done : 0;
     for (size_t i : download::ahead_jobs(s_jobs, s_running, count)) {
         const download::Job& job = s_jobs[i];
         Ahead&               a = s_ahead[job.id];
-        if (a.running || a.failed || (a.total && a.have >= a.total)) continue;
+        if (a.running || a.failed || (a.total && a.have >= a.total)) {
+            klog::verbose("download", "fetch ahead of {}: skipped (running {}, failed {}, {} of {} byte(s))", job.id,
+                          a.running,
+                          a.failed, a.have, a.total);
+            continue;
+        }
         a.running = true;
         a.stop = std::make_shared<std::atomic<bool>>(false);
         const auto server = server_for(job);
         if (!server || job.size == 0 || job.sha256.empty()) {
+            klog::warn("download", "fetch ahead of {}: not possible (server {}, size {}, checksum {})", job.id,
+                       server.has_value(),
+                       job.size, job.sha256.empty() ? "missing" : "present");
             a.running = false;
             a.failed = true;
             continue;
@@ -240,14 +272,18 @@ void fetch_ahead()
         const lantern_app::PackageRequest request{job.url, job.size, job.sha256, {}};
         const auto        stop = a.stop;
         aurore::Logger::info("downloads: fetching {} ahead", job.name);
+        klog::info("download", "fetching job {} ahead ({} byte(s), reserve {})", job.id, job.size, reserve);
         ui::in_background("fetch ahead", [id, server = *server, request, path, stop, reserve]() {
             const uint64_t total = request.size;
             uint64_t       have = download_job::file_size(path);
+            klog::debug("download", "fetch ahead of {}: {} of {} byte(s) already on the SD card", id, have, total);
             if (have > total) {   // another package's: started over
+                klog::warn("download", "fetch ahead of {}: file larger than the package, started over", id);
                 std::remove(path.c_str());
                 have = 0;
             }
             if (have < total && !download::room_ahead(sd_free(), total - have, total, reserve)) {
+                klog::warn("download", "fetch ahead of {}: no room on the SD card", id);
                 aurore::sync([id, have, total]() { ahead_ended(id, have, total, "no room on the SD card"); });
                 return;
             }
@@ -259,6 +295,7 @@ void fetch_ahead()
                     const auto t = std::chrono::steady_clock::now();
                     if (t - last < std::chrono::milliseconds(500)) return;
                     last = t;
+                    klog::verbose("download", "fetch ahead of {}: {} / {} byte(s)", id, n, total);
                     aurore::sync([id, n, total]() {
                         Ahead& now = s_ahead[id];
                         now.have = n;
@@ -267,6 +304,7 @@ void fetch_ahead()
                     });
                 });
                 if (!got.ok) why = got.stopped ? "cancelled" : got.why;
+                klog::debug("download", "fetch ahead of {}: transfer {}", id, got.ok ? "ok" : why);
             }
             have = download_job::file_size(path);
             if (have >= total) why.clear();
@@ -277,6 +315,8 @@ void fetch_ahead()
 
 void finished(const std::string& id, const Outcome& o)
 {
+    klog::debug("download", "job {} finished: ok {}, cancelled {}, paused {}, undone {}", id, o.ok, o.cancelled,
+                o.paused, o.undone);
     s_running.clear();
     s_control.reset();
     s_live = Live{};
@@ -287,9 +327,11 @@ void finished(const std::string& id, const Outcome& o)
     // take up again.
     if (o.ok || o.cancelled || o.undone) drop_ahead(id);
     if (j && o.cancelled) {
+        klog::info("download", "job {} cancelled and removed", id);
         std::erase_if(s_jobs, [&](const download::Job& x) { return x.id == id; });
     } else if (j && o.ok) {
         aurore::Logger::info("downloads: {} installed", j->name);
+        klog::info("download", "job {} installed: {} byte(s)", id, o.total);
         rebuilt::note(o.programs);
         j->state = download::State::Done;
         j->journal.reset();
@@ -297,9 +339,12 @@ void finished(const std::string& id, const Outcome& o)
         j->attempts = 0;
         ui::notify(aurore::getStr("playshelf/downloads/done_toast", j->name), ui::Toast::Done);
     } else if (j && o.paused) {
+        klog::info("download", "job {} paused", id);
         j->state = download::State::Paused;
     } else if (j) {
         aurore::Logger::warning("downloads: {} failed: {}", j->name, o.why);
+        klog::error("download", "job {} failed: {} (unsigned {}, attempt {})", id, o.why, o.unsigned_content,
+                    j->attempts);
         j->state = download::State::Failed;
         j->error = o.why;
         j->unsigned_content = o.unsigned_content;
@@ -311,7 +356,9 @@ void finished(const std::string& id, const Outcome& o)
             j->attempts++;
             j->retry_at = now_seconds() + *delay;
             aurore::Logger::info("downloads: {} tried again in {} s", j->name, *delay);
+            klog::info("download", "job {} will be tried again in {} s", id, *delay);
         } else {
+            klog::warn("download", "job {} given up: no retry", id);
             ui::notify(aurore::getStr("playshelf/downloads/failed_toast", j->name), ui::Toast::Refused);
         }
         start_ticking();
@@ -339,6 +386,9 @@ void run(download::Job& job)
     s_last_byte = now_seconds();
     awake(true);
     start_ticking();
+    klog::info("download", "job {} starts: {} byte(s), done {}, attempt {}, internal {}", job.id, job.size, job.done,
+               job.attempts,
+               job.internal);
 
     const auto server = server_for(job);
     const download::Job              copy = job;
@@ -352,6 +402,7 @@ void run(download::Job& job)
             // On the UI thread, from the worker: how far, and what to keep.
             hooks.progress = [id = copy.id](uint64_t done, uint64_t total) {
                 if (s_running != id) return;
+                klog::verbose("download", "job {}: {} / {} byte(s)", id, done, total);
                 if (done > s_live.done) s_last_byte = now_seconds();
                 s_live.done = done;
                 s_live.total = total;
@@ -364,13 +415,17 @@ void run(download::Job& job)
             };
             hooks.journal = [id = copy.id](const install::Journal& jn) {
                 if (download::Job* j = find(id)) {
+                    klog::verbose("download", "job {}: journal kept", id);
                     j->journal = jn;
                     save();
                 }
             };
             o = download_job::run(copy, *server, snapshot, ctl, ahead_path(copy.id), hooks);
         }
-        else o.why = download::SERVER_GONE;
+        else {
+            klog::warn("download", "job {}: server gone, not run", copy.id);
+            o.why = download::SERVER_GONE;
+        }
         aurore::sync([id = copy.id, o]() { finished(id, o); });
     });
     save();
@@ -380,24 +435,33 @@ void run(download::Job& job)
 
 void start_next()
 {
-    if (!s_running.empty() || s_asking) return;
+    if (!s_running.empty() || s_asking) {
+        klog::verbose("download", "start_next: busy (running {}, asking {})", !s_running.empty(), s_asking);
+        return;
+    }
     const long i = download::next_job(s_jobs);
     if (i < 0) {
+        klog::debug("download", "start_next: nothing to run, {} job(s) in the queue", s_jobs.size());
         awake(false);
         return;
     }
     // Once a run: the console patches signature checks, or the user goes on.
     if (!s_patches_checked) {
         s_patches_checked = true;
-        if (patches::status(ui::patch_report()) == patches::Status::None) {
+        const auto patched = patches::status(ui::patch_report());
+        klog::debug("download", "signature patches status {}", (int)patched);
+        if (patched == patches::Status::None) {
+            klog::warn("download", "no signature patches: asking the user");
             s_asking = true;
             ui::confirm(
                 "playshelf/downloads/no_patches_body"_i18n, "playshelf/downloads/no_patches_go"_i18n,
                 []() {
+                    klog::info("download", "no signature patches: the user goes on");
                     s_asking = false;
                     start_next();
                 },
                 []() {
+                    klog::info("download", "no signature patches: the user pauses the queue");
                     s_asking = false;
                     pause_all();
                 });
@@ -411,12 +475,16 @@ void start_next()
         s_asking = true;
         ui::in_background("safety", []() {
             const safety_logic::Probe probe = safety_probe::run();
+            klog::debug("download", "safety probe: emuMMC {}, Nintendo blocked {}", (int)probe.emummc,
+                        (int)probe.nintendo_blocked);
             aurore::sync([probe]() {
                 if (!safety_logic::risky(probe)) {
+                    klog::debug("download", "safety probe: no risk");
                     s_asking = false;
                     start_next();
                     return;
                 }
+                klog::warn("download", "safety probe: console at risk, asking the user");
                 std::string reasons;
                 if (probe.emummc == safety_logic::Answer::No) reasons += "playshelf/downloads/risk_sysmmc"_i18n;
                 if (probe.nintendo_blocked == safety_logic::Answer::No) {
@@ -426,10 +494,12 @@ void start_next()
                 ui::confirm(
                     aurore::getStr("playshelf/downloads/risk_body", reasons), "playshelf/downloads/no_patches_go"_i18n,
                     []() {
+                        klog::info("download", "console risk: the user goes on");
                         s_asking = false;
                         start_next();
                     },
                     []() {
+                        klog::info("download", "console risk: the user pauses the queue");
                         s_asking = false;
                         pause_all();
                     });
@@ -443,6 +513,7 @@ void start_next()
     if (!job.server_id.empty()) {
         const std::vector<library::Server> servers = library::load_servers();
         if (!library::find_server(servers, job.server_id)) {
+            klog::warn("download", "job {}: its server is no longer there", job.id);
             aurore::Logger::warning("downloads: {}: its server is no longer there", job.name);
             job.state = download::State::Failed;
             job.error = download::SERVER_GONE;
@@ -454,6 +525,7 @@ void start_next()
     }
     if (download::installed_already(job, *library_flow::installed())) {
         aurore::Logger::info("downloads: {} is on the console already", job.name);
+        klog::info("download", "job {} is on the console already", job.id);
         job.state = download::State::Done;
         job.journal.reset();
         job.done = job.total;
@@ -469,16 +541,19 @@ void start_next()
         const uint64_t game = library::base_of(job.title_id);
         if (!s_cheats_told.contains(game) && !library::installed_cheats(paths::sd_root(), game).empty()) {
             s_cheats_told.insert(game);
+            klog::info("download", "cheats installed for {:016X}: asking before its update", game);
             s_asking = true;
             const std::string id = job.id;
             ui::confirm(
                 aurore::getStr("playshelf/downloads/cheats_body", job.game.empty() ? job.name : job.game),
                 "playshelf/downloads/no_patches_go"_i18n,
                 []() {
+                    klog::info("download", "cheats: the user goes on with the update");
                     s_asking = false;
                     start_next();
                 },
                 [id]() {
+                    klog::info("download", "cheats: the user leaves the update, job {} paused", id);
                     s_asking = false;
                     pause(id);
                     start_next();
@@ -493,12 +568,15 @@ void start_next()
         const uint64_t game = library::base_of(job.title_id);
         if (!s_saves_kept.contains(game)) {
             s_saves_kept.insert(game);
+            klog::info("download", "saves of {:016X} copied before its update", game);
             s_asking = true;
             const std::string name = job.game.empty() ? job.name : job.game;
             ui::in_background("saves before update", [game, name]() {
                 const local_saves_flow::Outcome o = local_saves_flow::back_up_game(game);
                 aurore::sync([o, name]() {
                     if (o.copies > 0) ui::notify(aurore::getStr("playshelf/saves_local/auto_done", name, o.copies));
+                    if (!o.error.empty()) klog::warn("download", "saves before an update: {}", o.error);
+                    klog::debug("download", "saves before an update: {} cop(ies) made", o.copies);
                     if (!o.error.empty()) aurore::Logger::warning("saves before an update: {}: {}", name, o.error);
                     s_asking = false;
                     start_next();
@@ -509,6 +587,7 @@ void start_next()
     }
     // Its fetch ahead stopped first: the install reads its file.
     if (const auto a = s_ahead.find(job.id); a != s_ahead.end() && a->second.running) {
+        klog::debug("download", "job {}: waiting for its fetch ahead to stop", job.id);
         s_starting = job.id;
         *a->second.stop = true;
         return;
@@ -522,11 +601,17 @@ void undo_stopped(const download::Job& job)
     if (!job.journal) return;
     const install::Journal jn = *job.journal;
     const bool internal = job.internal;
+    klog::info("download", "undoing a stopped job: {} content(s) registered, writing {}", jn.registered.size(),
+               jn.writing.has_value());
     ui::in_background("download undo", [jn, internal]() {
         install::CoreConsole console(internal ? CoreStorage_Nand : CoreStorage_Sd);
-        if (!console.ok()) return;
+        if (!console.ok()) {
+            klog::warn("download", "undo: console storage not available: {}", console.error());
+            return;
+        }
         for (const auto& id : jn.registered) console.delete_content(id);
         if (jn.writing) console.delete_placeholder(*jn.writing);
+        klog::debug("download", "undo done");
         aurore::sync([]() { library_flow::reread_installed([]() { changed(); }); });
     });
 }
@@ -537,6 +622,7 @@ void init()
     if (s_loaded) return;
     s_loaded = true;
     s_jobs = download::load_queue();
+    klog::debug("download", "init: queue read, {} job(s)", s_jobs.size());
     // The files fetched ahead: those of jobs still there taken up, the
     // others deleted.
     if (DIR* d = ::opendir(ahead_dir().c_str())) {
@@ -544,11 +630,18 @@ void init()
             const std::string name = e->d_name;
             if (name.size() < 6 || name.compare(name.size() - 5, 5, ".part") != 0) continue;
             const std::string id = name.substr(0, name.size() - 5);
-            if (find(id)) s_ahead[id].have = download_job::file_size(ahead_path(id));
-            else std::remove(ahead_path(id).c_str());
+            if (find(id)) {
+                s_ahead[id].have = download_job::file_size(ahead_path(id));
+                klog::debug("download", "init: fetch ahead of {} taken up, {} byte(s)", id, s_ahead[id].have);
+            } else {
+                klog::debug("download", "init: stale fetch ahead {} deleted", id);
+                std::remove(ahead_path(id).c_str());
+            }
         }
         ::closedir(d);
     }
+    if (!s_jobs.empty()) klog::info("download", "init: {} in the queue, {} not finished", s_jobs.size(),
+                                    download::pending(s_jobs));
     if (!s_jobs.empty()) aurore::Logger::info("downloads: {} in the queue, {} not finished", s_jobs.size(), download::pending(s_jobs));
 }
 
@@ -571,12 +664,18 @@ size_t add(std::vector<download::Job> more)
 {
     size_t added = 0;
     for (download::Job& j : more) {
-        if (s_jobs.size() >= download::MAX_JOBS || download::queued(s_jobs, j.url)) continue;
+        if (s_jobs.size() >= download::MAX_JOBS || download::queued(s_jobs, j.url)) {
+            klog::debug("download", "add: {} refused ({})", j.id.empty() ? "a job" : j.id,
+                        s_jobs.size() >= download::MAX_JOBS ? "queue full" : "already queued");
+            continue;
+        }
         if (j.id.empty()) j.id = download::new_job_id();
         j.state = download::State::Waiting;
+        klog::verbose("download", "add: job {} ({} byte(s))", j.id, j.size);
         s_jobs.push_back(std::move(j));
         added++;
     }
+    klog::info("download", "add: {} of {} job(s) queued, {} in the queue", added, more.size(), s_jobs.size());
     if (!added) return 0;
     save();
     changed();
@@ -587,7 +686,11 @@ size_t add(std::vector<download::Job> more)
 void pause(const std::string& id)
 {
     download::Job* j = find(id);
-    if (!j) return;
+    if (!j) {
+        klog::debug("download", "pause: job {} not found", id);
+        return;
+    }
+    klog::info("download", "pause asked: job {} ({})", id, id == s_running ? "running" : "not running");
     if (id == s_running && s_control) {
         s_control->pause = true;
         s_control->stop = true;
@@ -601,7 +704,11 @@ void pause(const std::string& id)
 void resume(const std::string& id)
 {
     download::Job* j = find(id);
-    if (!j || (j->state != download::State::Paused && j->state != download::State::Failed)) return;
+    if (!j || (j->state != download::State::Paused && j->state != download::State::Failed)) {
+        klog::debug("download", "resume: job {} not paused or failed", id);
+        return;
+    }
+    klog::info("download", "resume: job {}", id);
     j->state = download::State::Waiting;
     j->error.clear();
     j->attempts = 0;
@@ -614,6 +721,7 @@ void resume(const std::string& id)
 void install_internal(const std::string& id)
 {
     if (download::Job* j = find(id)) {
+        klog::info("download", "job {}: install on the internal memory", id);
         j->internal = true;
         resume(id);
     }
@@ -622,6 +730,7 @@ void install_internal(const std::string& id)
 void accept_unsigned(const std::string& id)
 {
     if (download::Job* j = find(id)) {
+        klog::info("download", "job {}: accepted without a Nintendo signature", id);
         j->accept_unsigned = true;
         resume(id);
     }
@@ -629,13 +738,17 @@ void accept_unsigned(const std::string& id)
 
 void cancel(const std::string& id)
 {
+    klog::info("download", "cancel asked: job {} ({})", id, id == s_running ? "running" : "not running");
     if (id == s_running && s_control) {
         s_control->cancel = true;
         s_control->stop = true;
         return;
     }
     const auto it = std::find_if(s_jobs.begin(), s_jobs.end(), [&](const download::Job& j) { return j.id == id; });
-    if (it == s_jobs.end()) return;
+    if (it == s_jobs.end()) {
+        klog::debug("download", "cancel: job {} not found", id);
+        return;
+    }
     if (it->state != download::State::Done) undo_stopped(*it);
     drop_ahead(id);
     s_jobs.erase(it);
@@ -645,6 +758,7 @@ void cancel(const std::string& id)
 
 void pause_all()
 {
+    klog::info("download", "pause all: {} job(s)", s_jobs.size());
     for (download::Job& j : s_jobs)
         if (j.state == download::State::Waiting || j.retry_at > 0) {
             j.state = download::State::Paused;
@@ -659,6 +773,7 @@ void pause_all()
 
 void resume_all()
 {
+    klog::info("download", "resume all: {} job(s)", s_jobs.size());
     for (download::Job& j : s_jobs)
         if (j.state == download::State::Paused) j.state = download::State::Waiting;
     save();
@@ -668,6 +783,7 @@ void resume_all()
 
 void clear_finished()
 {
+    klog::info("download", "clear finished: {} job(s) before", s_jobs.size());
     std::erase_if(s_jobs, [](const download::Job& j) { return j.state == download::State::Done; });
     save();
     changed();
@@ -715,7 +831,11 @@ void use_other_address(const std::string& id)
     if (!j) return;
     const auto        s = server_of(*j);
     const std::string url = s ? other_url(*j, *s) : "";
-    if (url.empty()) return;
+    if (url.empty()) {
+        klog::debug("download", "job {}: no other address on its server", id);
+        return;
+    }
+    klog::info("download", "job {}: switched to its server's other address", id);
     aurore::Logger::info("downloads: {} from the server's other address", j->name);
     j->url = url;
     resume(id);
@@ -725,8 +845,13 @@ void find_again(const std::string& id)
 {
     const download::Job* j = find(id);
     const auto           s = j ? server_of(*j) : std::nullopt;
-    if (!s) return;
+    if (!s) {
+        klog::debug("download", "find again: job {} or its server not found", id);
+        return;
+    }
+    klog::info("download", "find again: job {} looked up in its server's catalogue", id);
     if (library_flow::loading()) {
+        klog::debug("download", "find again: a server read is under way");
         ui::notify("playshelf/downloads/find_busy"_i18n, ui::Toast::Refused);
         return;
     }
@@ -735,17 +860,21 @@ void find_again(const std::string& id)
         download::Job* job = find(id);
         if (!job) return;
         if (!l) {
+            klog::warn("download", "find again: job {}: catalogue not read ({})", id, why.empty() ? "no reason" : why);
             if (!why.empty()) ui::notify(aurore::getStr("playshelf/downloads/find_failed", why), ui::Toast::Refused);
             return;
         }
         const long at = download::find_again(*job, l->fetch.catalog.items);
         if (at < 0) {
+            klog::warn("download", "find again: job {} not in the catalogue ({} item(s))", id,
+                       l->fetch.catalog.items.size());
             ui::notify(aurore::getStr("playshelf/downloads/find_none", job->name), ui::Toast::Refused);
             return;
         }
         const library::Item& it = l->fetch.catalog.items[(size_t)at];
         aurore::Logger::info("downloads: {} found again in the catalogue", job->name);
         const bool moved = it.url != job->url;
+        klog::info("download", "find again: job {} found, moved {}, size {} -> {}", id, moved, job->size, it.size);
         // Another file, maybe: what an earlier run kept is of no use.
         if (moved) {
             undo_stopped(*job);
@@ -771,6 +900,7 @@ void prefetch_changed()
 {
     // Off: the fetches under way stopped, what they have kept for their
     // jobs; on: started.
+    klog::info("download", "prefetch setting changed: {}", config::get().prefetch);
     if (config::get().prefetch <= 0) {
         for (auto& kv : s_ahead)
             if (kv.second.running) *kv.second.stop = true;
@@ -782,6 +912,7 @@ void prefetch_changed()
 
 void keep_awake_changed()
 {
+    klog::info("download", "keep awake setting changed: {}", config::get().keep_awake);
     awake(!s_running.empty());
 }
 
@@ -818,6 +949,7 @@ void show_pill()
     });
     // A job standing still is amber too.
     const bool quiet = !s_running.empty() && now_seconds() - s_last_byte >= download::QUIET_SHOWN;
+    klog::verbose("download", "pill: {} job(s), stuck {}, quiet {}", s_jobs.size(), stuck, quiet);
     cadran::set_pill(summary(), "download", (stuck && s_running.empty()) || quiet ? cadran::Tone::WARN : cadran::Tone::OK);
 }
 

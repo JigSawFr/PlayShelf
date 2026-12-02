@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "util/klog.hpp"
+
 namespace library
 {
 
@@ -26,6 +28,7 @@ std::vector<InstalledGame> installed_games(const std::map<uint64_t, uint32_t>& i
     std::vector<InstalledGame> out;
     out.reserve(by_game.size());
     for (auto& kv : by_game) out.push_back(std::move(kv.second));
+    klog::debug("library", "installed games: {} ids -> {} games", installed.size(), out.size());
     return out;
 }
 

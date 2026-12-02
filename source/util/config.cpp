@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JigSawFr, (C) 2026 Taylor.  GPLv3-or-later (see LICENSE).
 #include "util/config.hpp"
+#include "util/klog.hpp"
 
 #include <aurore/extern/nlohmann/json.hpp>
 #include <algorithm>
@@ -160,6 +161,8 @@ static void damaged()
 {
     s_config = Config{};
     s_loaded = paths::put_aside(paths::config_file()) ? Loaded::PutAside : Loaded::Stuck;
+    klog::warn("config", "config.json is not readable as settings: defaults used, file {}",
+               s_loaded == Loaded::PutAside ? "put aside as .bad" : "left in place and never written (could not be moved)");
 }
 
 static void load_shared()
@@ -167,8 +170,10 @@ static void load_shared()
     std::string text;
     if (!paths::read_file(paths::config_file(), text)) {
         if (paths::exists_or_pending(paths::config_file())) damaged();   // missing: a first run, silently
+        else klog::debug("config", "no config.json: a first run, defaults used");
         return;
     }
+    klog::verbose("config", "config.json read, {} byte(s)", text.size());
     const nlohmann::json j = parse_object(text);
     if (j.is_null()) {
         damaged();
@@ -244,17 +249,25 @@ void load()
     s_file = nlohmann::json::object();
     load_shared();
     sanitize(s_config);
+    klog::debug("config", "loaded: state {}, {} key(s) kept from the file that this build does not know", (int)s_loaded,
+                s_file.size());
 }
 
 bool write(const Snapshot& snap)
 {
-    return paths::atomic_write(paths::config_file(), snap.shared);
+    const bool ok = paths::atomic_write(paths::config_file(), snap.shared);
+    if (ok) klog::debug("config", "config.json written, {} byte(s)", snap.shared.size());
+    else klog::warn("config", "config.json not written ({} byte(s)): the SD card refused", snap.shared.size());
+    return ok;
 }
 
 bool snapshot(Snapshot& snap)
 {
     // It would overwrite the unreadable file, or a newer build's.
-    if (s_loaded == Loaded::Stuck || s_loaded == Loaded::Newer) return false;
+    if (s_loaded == Loaded::Stuck || s_loaded == Loaded::Newer) {
+        klog::debug("config", "nothing saved: the file on the SD card must stay as it is (state {})", (int)s_loaded);
+        return false;
+    }
     const auto dump = [](const nlohmann::json& j) {
         return j.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n";
     };

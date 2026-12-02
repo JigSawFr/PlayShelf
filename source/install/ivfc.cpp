@@ -3,7 +3,10 @@
 #include "install/ivfc.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
+
+#include "util/klog.hpp"
 
 namespace install::ivfc
 {
@@ -87,6 +90,7 @@ Result Builder::finish()
     r.layout.size[5] = total;
     r.layout.order.fill(BLOCK_ORDER);
     r.layout.master = hash_of(levels[0]);
+    klog::debug("nca", "IVFC tree built: data {} bytes, hash levels {} bytes", total, r.hash_levels.size());
     return r;
 }
 
@@ -119,16 +123,29 @@ void write_fs_header(uint8_t* fs, const Layout& l)
 
 Parsed<Layout> read_fs_header(const uint8_t* fs)
 {
-    if (le32(fs + 0x08) != MAGIC || le32(fs + 0x0c) != VERSION) return fail("not an IVFC header");
-    if (le32(fs + 0x10) != HASH || le32(fs + 0x14) != MAX_LAYERS) return fail("an IVFC header of another shape");
+    if (le32(fs + 0x08) != MAGIC || le32(fs + 0x0c) != VERSION) {
+        klog::debug("nca", "IVFC header: bad magic or version");
+        return fail("not an IVFC header");
+    }
+    if (le32(fs + 0x10) != HASH || le32(fs + 0x14) != MAX_LAYERS) {
+        klog::debug("nca", "IVFC header: another shape (hash {}, layers {})", le32(fs + 0x10), le32(fs + 0x14));
+        return fail("an IVFC header of another shape");
+    }
     Layout l;
     for (size_t i = 0; i < LEVELS; i++) {
         const uint8_t* e = fs + 0x18 + 0x18 * i;
         l.offset[i] = le64(e);
         l.size[i] = le64(e + 8);
         l.order[i] = le32(e + 0x10);
-        if (l.order[i] < MIN_ORDER || l.order[i] > MAX_ORDER) return fail("an IVFC block size that is not supported");
-        if (l.offset[i] > (1ull << 50) || l.size[i] > (1ull << 50)) return fail("an IVFC level out of range");
+        if (l.order[i] < MIN_ORDER || l.order[i] > MAX_ORDER) {
+            klog::debug("nca", "IVFC level {}: block order {} not supported", i, l.order[i]);
+            return fail("an IVFC block size that is not supported");
+        }
+        if (l.offset[i] > (1ull << 50) || l.size[i] > (1ull << 50)) {
+            klog::debug("nca", "IVFC level {}: offset {} or size {} out of range", i, l.offset[i], l.size[i]);
+            return fail("an IVFC level out of range");
+        }
+        klog::verbose("nca", "IVFC level {}: offset {} size {} order {}", i, l.offset[i], l.size[i], l.order[i]);
     }
     std::memcpy(l.master.data(), fs + 0xc8, HASH);
     return l;
@@ -136,16 +153,31 @@ Parsed<Layout> read_fs_header(const uint8_t* fs)
 
 Done verify(const Layout& l, const ReadFn& read)
 {
+    const auto           started = std::chrono::steady_clock::now();
+    klog::debug("nca", "IVFC verify: data {} bytes, top level {} bytes", l.size[5], l.size[0]);
     std::vector<uint8_t> top(l.size[0]);
-    if (l.size[0] == 0 || l.size[0] > (64u << 20) || !read(l.offset[0], top)) return fail("the top hash level could not be read");
-    if (hash_of(top) != l.master) return fail("the master hash does not match the top hash level");
+    if (l.size[0] == 0 || l.size[0] > (64u << 20) || !read(l.offset[0], top)) {
+        klog::warn("nca", "IVFC verify: the top hash level could not be read");
+        return fail("the top hash level could not be read");
+    }
+    if (hash_of(top) != l.master) {
+        klog::warn("nca", "IVFC verify: the master hash does not match the top level");
+        return fail("the master hash does not match the top hash level");
+    }
 
     std::vector<uint8_t> block, want;
     for (size_t i = 0; i < 5; i++) {
-        if (l.order[i + 1] < MIN_ORDER || l.order[i + 1] > MAX_ORDER) return fail("an IVFC block size that is not supported");
+        if (l.order[i + 1] < MIN_ORDER || l.order[i + 1] > MAX_ORDER) {
+            klog::warn("nca", "IVFC verify: level {} block order {} not supported", i + 1, l.order[i + 1]);
+            return fail("an IVFC block size that is not supported");
+        }
         const size_t   bs = (size_t)1 << l.order[i + 1];
         const uint64_t n = (l.size[i + 1] + bs - 1) / bs;
-        if (n * HASH > l.size[i]) return fail("a hash level too small for the level it covers");
+        if (n * HASH > l.size[i]) {
+            klog::warn("nca", "IVFC verify: level {} too small for {} blocks", i, n);
+            return fail("a hash level too small for the level it covers");
+        }
+        klog::debug("nca", "IVFC verify: level {} -> {}: {} blocks of {} bytes", i, i + 1, n, bs);
         for (uint64_t j = 0; j < n; j++) {
             const uint64_t at = j * bs, have = std::min<uint64_t>(bs, l.size[i + 1] - at);
             block.assign(bs, 0);   // the last block, short, is hashed as if padded with zeros
@@ -153,9 +185,15 @@ Done verify(const Layout& l, const ReadFn& read)
             want.resize(HASH);
             if (!read(l.offset[i] + j * HASH, want)) return fail("a hash could not be read");
             const auto got = hash_of(block);
-            if (std::memcmp(got.data(), want.data(), HASH) != 0) return fail("a block whose hash does not match");
+            if (std::memcmp(got.data(), want.data(), HASH) != 0) {
+                klog::warn("nca", "IVFC verify: block {} of level {} does not match its hash", j, i + 1);
+                return fail("a block whose hash does not match");
+            }
         }
     }
+    klog::debug("nca", "IVFC verify: tree intact in {} ms",
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                    .count());
     return {};
 }
 

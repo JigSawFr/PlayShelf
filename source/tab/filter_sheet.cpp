@@ -12,6 +12,7 @@
 #include "library/titles.hpp"
 #include "titledb/nlib.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 
@@ -67,12 +68,15 @@ std::string own_language()
 }
 
 void show(std::shared_ptr<Sheet> sheet);
+std::string summary_of(const library::Filter& f);
 
 // A choice made: applied, told, the sheet open again.
 std::function<void()> then(const std::shared_ptr<Sheet>& sheet, std::function<void(library::Filter&)> change)
 {
     return [sheet, change]() {
+        const std::string before = summary_of(*sheet->filter);
         change(*sheet->filter);
+        klog::info("filters", "filter changed: \"{}\" -> \"{}\"", before, summary_of(*sheet->filter));
         if (sheet->changed) sheet->changed();
         show(sheet);
     };
@@ -96,6 +100,7 @@ void show(std::shared_ptr<Sheet> sheet)
     using Choice = ui::Choice;
     library::Filter&    f = *sheet->filter;
     std::vector<Choice> lines;
+    klog::debug("filters", "sheet shown over {} game(s), filter active {}", sheet->games.size(), f.active());
 
     // The genres and publishers the games' facts know.
     std::set<std::string> genres, publishers;
@@ -123,11 +128,14 @@ void show(std::shared_ptr<Sheet> sheet)
             }
     }
 
+    klog::debug("filters", "choices: {} genre(s), {} publisher(s), {} mode(s), {} theme(s), {} series, {} studio(s)", genres.size(),
+                publishers.size(), modes.size(), themes.size(), series.size(), studios.size());
     if (!sheet->order.labels.empty()) {
         const Order& o = sheet->order;
         lines.emplace_back("playshelf/library/sort"_i18n, [sheet]() {
             const Order& order = sheet->order;
             ui::pick("playshelf/library/sort"_i18n, order.labels, order.chosen, [sheet](int i) {
+                klog::info("filters", "order {} -> {}", sheet->order.chosen, i);
                 sheet->order.chosen = i;
                 if (sheet->order.pick) sheet->order.pick(i);
                 show(sheet);
@@ -199,11 +207,19 @@ void show(std::shared_ptr<Sheet> sheet)
                            "trash", "", "", Choice::Tone::DANGER);
     ui::pick_actions("playshelf/filters/title"_i18n, lines, "playshelf/filters/note"_i18n);
 }
+std::string summary_of(const library::Filter& f)
+{
+    return summary(f);
+}
 }   // namespace
 
 void open(library::Filter* filter, std::vector<uint64_t> games, States states, Order order, std::function<void()> changed)
 {
-    if (!filter) return;
+    if (!filter) {
+        klog::debug("filters", "sheet not opened: no filter");
+        return;
+    }
+    klog::info("filters", "filter sheet opened, {} game(s)", games.size());
     show(std::make_shared<Sheet>(Sheet{ filter, std::move(games), states, std::move(order), std::move(changed) }));
 }
 

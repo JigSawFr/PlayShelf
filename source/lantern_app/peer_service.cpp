@@ -16,6 +16,8 @@
 
 #include <aurore/extern/nlohmann/json.hpp>
 
+#include "util/klog.hpp"
+
 namespace lantern_app
 {
 
@@ -66,9 +68,15 @@ class PeerResponder::Held final : public lantern::HeldFiles
     {
         const auto hex = lantern::to_hex(sha256);
         const HeldFile* f = book_.find(std::string(hex.data(), hex.size()));
-        if (!f) return std::nullopt;
+        if (!f) {
+            klog::verbose("peer", "held: hash not in the book");
+            return std::nullopt;
+        }
         struct stat st {};
-        if (::stat(path_of(*f).c_str(), &st) != 0 || !S_ISREG(st.st_mode) || (uint64_t)st.st_size != f->size) return std::nullopt;
+        if (::stat(path_of(*f).c_str(), &st) != 0 || !S_ISREG(st.st_mode) || (uint64_t)st.st_size != f->size) {
+            klog::debug("peer", "held: {} is gone or changed size (book says {} bytes)", f->path, f->size);
+            return std::nullopt;
+        }
         return f->size;
     }
 
@@ -101,33 +109,46 @@ PeerResponder::PeerResponder(const PeerBook& book, std::string sd_root, std::str
     }
     // The views point into server_uids_, which no longer grows.
     for (size_t i = 0; i < this->keys_.size(); i++) this->keys_[i].uid = this->server_uids_[i];
+    klog::debug("peer", "responder: {} servers keyed of {} in the book", this->keys_.size(), book.servers().size());
     this->held_ = std::make_unique<Held>(book, this->sd_root_);
     lantern::PeerLimits limits;
     limits.slots = 1;
     limits.base  = PEER_BASE;
     this->gate_  = std::make_unique<lantern::PeerGate>(std::span<const lantern::GrantKey>(this->keys_), *this->held_, clock, limits);
     this->gate_->set_enabled(false);
+    klog::debug("peer", "responder: ready, sharing off, base {}", PEER_BASE);
 }
 
 PeerResponder::~PeerResponder() = default;
 
 std::string PeerResponder::answer_datagram(std::span<const std::byte> datagram) const
 {
-    if (!this->gate_->enabled() || this->server_uids_.empty() || this->uid_.empty()) return {};
-    if (datagram.size() > lantern::max_discovery_datagram) return {};
+    if (!this->gate_->enabled() || this->server_uids_.empty() || this->uid_.empty()) {
+        klog::verbose("peer", "datagram ignored: sharing off or no server keyed");
+        return {};
+    }
+    if (datagram.size() > lantern::max_discovery_datagram) {
+        klog::verbose("peer", "datagram ignored: {} bytes, too long", datagram.size());
+        return {};
+    }
     const auto doc = nlohmann::json::parse(std::string_view((const char*)datagram.data(), datagram.size()), nullptr, false);
-    if (!doc.is_object() || doc.value("lantern", std::string()) != "discover" || doc.value("peers", false) != true) return {};
+    if (!doc.is_object() || doc.value("lantern", std::string()) != "discover" || doc.value("peers", false) != true) {
+        klog::verbose("peer", "datagram ignored: not a peer discovery ({} bytes)", datagram.size());
+        return {};
+    }
     nlohmann::json reply = { { "schema", 1 },     { "lantern", "peer" },       { "uid", this->uid_ },
                              { "name", this->name_ }, { "port", this->port_ },   { "base", PEER_BASE },
                              { "tls", false },    { "slots", 1 },              { "servers", this->server_uids_ } };
     std::string text = reply.dump();
     if (text.size() > lantern::max_discovery_datagram) return {};
+    klog::debug("peer", "discovery answered: {} bytes, {} servers", text.size(), this->server_uids_.size());
     return text;
 }
 
 PeerResponse PeerResponder::answer_request(std::string_view head, std::string_view remote)
 {
     PeerResponse out;
+    klog::verbose("peer", "request: {} bytes of head", head.size());
     // The request line, then the three headers a peer reads.
     const size_t eol = head.find("\r\n");
     const std::string_view line = head.substr(0, eol);
@@ -172,6 +193,9 @@ PeerResponse PeerResponder::answer_request(std::string_view head, std::string_vi
         out.offset = answer.offset;
         out.length = answer.length;
     }
+    klog::debug("peer", "request {} answered {} (serve={}, slot={}, offset {}, {} bytes)", method, answer.status,
+                answer.serve, answer.slot, answer.serve ? (uint64_t)answer.offset : 0u,
+                answer.serve ? (uint64_t)answer.length : 0u);
     return out;
 }
 
@@ -236,23 +260,31 @@ std::string PeerServer::start()
 {
     if (this->thread_.joinable()) return {};
     this->udp_ = listen_on(this->udp_port_, SOCK_DGRAM, &this->udp_port_);
-    if (this->udp_ < 0) return "could not listen for peers' questions";
+    if (this->udp_ < 0) {
+        klog::warn("peer", "server: udp listen failed (errno {})", errno);
+        return "could not listen for peers' questions";
+    }
     this->tcp_ = listen_on(this->tcp_port_, SOCK_STREAM, &this->tcp_port_);
     if (this->tcp_ < 0) {
         ::close(this->udp_);
         this->udp_ = -1;
+        klog::warn("peer", "server: tcp listen failed (errno {})", errno);
         return "could not listen for peers' downloads";
     }
     this->responder_.set_port(this->tcp_port_);
     this->stop_ = false;
     this->thread_ = std::thread([this] { this->run(); });
+    klog::info("peer", "server: listening, udp {} tcp {}", this->udp_port_, this->tcp_port_);
     return {};
 }
 
 void PeerServer::stop()
 {
     this->stop_ = true;
-    if (this->thread_.joinable()) this->thread_.join();
+    if (this->thread_.joinable()) {
+        this->thread_.join();
+        klog::info("peer", "server: stopped");
+    }
     if (this->udp_ >= 0) ::close(this->udp_);
     if (this->tcp_ >= 0) ::close(this->tcp_);
     this->udp_ = this->tcp_ = -1;
@@ -270,14 +302,20 @@ void PeerServer::run()
             const ssize_t n = ::recvfrom(this->udp_, buffer, sizeof buffer, 0, (sockaddr*)&from, &len);
             if (n > 0 && (size_t)n <= lantern::max_discovery_datagram) {
                 const std::string reply = this->responder_.answer_datagram(std::span<const std::byte>(buffer, (size_t)n));
-                if (!reply.empty()) ::sendto(this->udp_, reply.data(), reply.size(), 0, (sockaddr*)&from, len);
+                if (!reply.empty()) {
+                    const ssize_t sent = ::sendto(this->udp_, reply.data(), reply.size(), 0, (sockaddr*)&from, len);
+                    klog::verbose("peer", "udp reply sent: {}", (long long)sent);
+                }
             }
         }
         if (fds[1].revents & POLLIN) {
             sockaddr_in from{};
             socklen_t   len = sizeof from;
             const int   fd = ::accept(this->tcp_, (sockaddr*)&from, &len);
-            if (fd < 0) continue;
+            if (fd < 0) {
+                klog::debug("peer", "accept failed (errno {})", errno);
+                continue;
+            }
             char text[INET_ADDRSTRLEN] = {};
             ::inet_ntop(AF_INET, &from.sin_addr, text, sizeof text);
             this->serve(fd, text);
@@ -291,9 +329,15 @@ void PeerServer::serve(int fd, const std::string& remote)
     std::string head;
     char        buffer[1024];
     while (head.find("\r\n\r\n") == std::string::npos) {
-        if (head.size() > MAX_HEAD || !wait_fd(fd, POLLIN, IO_TIMEOUT_MS)) return;
+        if (head.size() > MAX_HEAD || !wait_fd(fd, POLLIN, IO_TIMEOUT_MS)) {
+            klog::debug("peer", "serve: head too long or peer silent ({} bytes read)", head.size());
+            return;
+        }
         const ssize_t n = ::recv(fd, buffer, sizeof buffer, 0);
-        if (n <= 0) return;
+        if (n <= 0) {
+            klog::verbose("peer", "serve: peer closed before the head was complete");
+            return;
+        }
         head.append(buffer, (size_t)n);
     }
     PeerResponse r = this->responder_.answer_request(head, remote);
@@ -314,6 +358,8 @@ void PeerServer::serve(int fd, const std::string& remote)
         }
         if (f) std::fclose(f);
     }
+    if (!ok) klog::debug("peer", "serve: transfer to the peer was cut short");
+    else klog::verbose("peer", "serve: done ({} bytes of file)", r.file.empty() ? 0u : (uint64_t)r.length);
     if (r.slot) this->responder_.release();
 }
 

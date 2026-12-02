@@ -2,6 +2,7 @@
 #include "tab/home_tab.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <ctime>
 #include <format>
 #include <map>
@@ -31,6 +32,7 @@
 #include "titledb/nlib.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 #include "view/banner_card.hpp"
 #include "view/game_tile.hpp"
 #include "view/tool_chip.hpp"
@@ -98,6 +100,7 @@ void put_away(aurore::View* view, const insights::Pick& p)
     const uint64_t    game_id = p.title().id;
     const std::string name = p.title().name;
     view->registerAction("playshelf/not_interested/action"_i18n, aurore::BUTTON_X, [game_id, name](aurore::View*) {
+        klog::info("home", "X: {:016X} put away (not interested)", game_id);
         not_interested::add(game_id, name);
         return true;
     });
@@ -154,20 +157,24 @@ HomeTab::HomeTab()
 {
     const cadran::List margins(this);
     (void)margins;
+    klog::debug("home", "home tab built");
     // What insights made again: the rows, unless the focus is on one of
     // them and only facts came (build() keeps the focus otherwise).
     this->insights_listener = insights::listen(ui::guarded(this->alive, [this]() {
+        klog::verbose("home", "insights changed, tab shown {}", this->shown());
         if (this->shown()) this->build(false);
     }));
 }
 
 HomeTab::~HomeTab()
 {
+    klog::debug("home", "home tab deleted");
     insights::unlisten(this->insights_listener);
 }
 
 void HomeTab::refresh()
 {
+    klog::debug("home", "refresh asked");
     download_flow::show_pill();
     this->build(false);
     installed_flow::read(ui::guarded(this->alive, [](const std::shared_ptr<const std::vector<installed_flow::Game>>&) {
@@ -180,7 +187,13 @@ void HomeTab::build(bool force)
     const auto             snap = insights::now();
     const insights::Snapshot& s = *snap;
     const std::string      key = key_of(s);
-    if (!force && key == this->built_key) return;
+    if (!force && key == this->built_key) {
+        klog::verbose("home", "build skipped: nothing changed");
+        return;
+    }
+    const auto started = std::chrono::steady_clock::now();
+    klog::debug("home", "building: {} console game(s), {} on servers, {} update(s), {} DLC(s), loading {}, forced {}", s.console_games,
+                s.server_games, s.updates, s.dlcs, s.loading, force);
     this->built_key = key;
 
     aurore::View* focus = aurore::Application::getCurrentFocus();
@@ -198,7 +211,10 @@ void HomeTab::build(bool force)
     this->rows.clear();
     this->generation++;
 
-    if (!s.console_games && library::load_servers().empty()) return this->add_welcome();
+    if (!s.console_games && library::load_servers().empty()) {
+        klog::debug("home", "no game and no server: welcome shown");
+        return this->add_welcome();
+    }
     this->add_hero(s);
     this->add_tiles(s);
     this->add_played("playshelf/home/recent"_i18n, "playshelf/home/recent_line"_i18n, s.recent,
@@ -263,6 +279,8 @@ void HomeTab::build(bool force)
         else this->add_banners("playshelf/home/newest"_i18n, s.newest, false);
     }
     this->add_coming(s.coming);
+    klog::debug("home", "built: {} row(s), {} cover(s), {} banner(s), {} ms", this->rows.size(), this->tiles.size(), this->cards.size(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
     if (!had_focus) return;
     // Back where it was (a game put away: the next one), else the first.
     for (const auto& [title, row] : this->rows)
@@ -291,6 +309,7 @@ void HomeTab::add_welcome()
         b->setMarginLeft(8);
         b->setMarginRight(8);
         b->registerClickAction([run](aurore::View*) {
+            klog::info("home", "A: welcome button pressed");
             run();
             return true;
         });
@@ -326,6 +345,7 @@ void HomeTab::add_hero(const insights::Snapshot& s)
     auto* search = new ToolChip("eye", "playshelf/home/search"_i18n);
     search->set_value("playshelf/home/search_where"_i18n);
     search->registerClickAction([](aurore::View*) {
+        klog::info("home", "A: search");
         aurore::sync([]() { SearchActivity::ask(); });
         return true;
     });
@@ -363,7 +383,8 @@ void HomeTab::add_tiles(const insights::Snapshot& s)
         l->setSingleLine(true);
         l->setMarginTop(2);
         box->addView(l);
-        box->registerClickAction([run](aurore::View*) {
+        box->registerClickAction([run, words = tile_words](aurore::View*) {
+            klog::info("home", "A: stat tile \"{}\"", words);
             aurore::sync(run);
             return true;
         });
@@ -381,9 +402,13 @@ void HomeTab::add_tiles(const insights::Snapshot& s)
     const auto see_updates = library_with(library::Filter::State::ToUpdate);
     tile(std::to_string(s.updates), "playshelf/installed/stat_updates"_i18n, "download", s.updates ? "cadran/amber" : "cadran/text2",
          [see_updates, n = s.updates]() {
+             klog::debug("home", "updates tile: {} update(s)", n);
              if (!n) return see_updates();
              ui::pick_actions("playshelf/installed/stat_updates"_i18n,
-                              { ui::Choice("playshelf/home/update_all"_i18n, []() { insights::update_all(); }, "download"),
+                              { ui::Choice("playshelf/home/update_all"_i18n, []() {
+                                    klog::info("home", "action: update all");
+                                    insights::update_all();
+                                }, "download"),
                                 ui::Choice("playshelf/home/see_list"_i18n, see_updates, "list") });
          });
     tile(std::to_string(s.dlcs), "playshelf/installed/stat_dlcs"_i18n, "plus", s.dlcs ? "cadran/amber" : "cadran/text2",
@@ -391,6 +416,7 @@ void HomeTab::add_tiles(const insights::Snapshot& s)
     // The server's homebrew with an update: only while there is one.
     if (const size_t updates = homebrew_flow::updates_count())
         tile(std::to_string(updates), "playshelf/home/stat_homebrew"_i18n, "download", "cadran/amber", []() {
+            klog::info("home", "homebrew updates tile opened");
             LibraryTab::preset_homebrew();
             ui::open_tab(tabs::library);
         });
@@ -408,6 +434,7 @@ aurore::Box* HomeTab::add_row(const std::string& title, const std::string& line,
     head->setAlignItems(aurore::AlignItems::FLEX_END);
     head->setMarginTop(26);
     head->setMarginLeft(8);
+    klog::verbose("home", "row \"{}\"", title);
     head->addView(kit::display(title, 24));
     if (!line.empty()) {
         aurore::Label* under = kit::label(line, 15, "cadran/text3");
@@ -429,6 +456,7 @@ aurore::Box* HomeTab::add_row(const std::string& title, const std::string& line,
 void HomeTab::add_banners(const std::string& title, const std::vector<Pick>& picks, bool to_get, bool suggested)
 {
     if (picks.empty()) return;
+    klog::debug("home", "banners \"{}\": {} pick(s), showing at most {}", title, picks.size(), BANNERS);
     aurore::Box*     row = this->add_row(title, "", CARD_H + 16);
     const auto     installed = library_flow::installed();
     const uint32_t recent = day(-365);
@@ -456,6 +484,7 @@ void HomeTab::add_banners(const std::string& title, const std::vector<Pick>& pic
         const auto   data = p.data;
         const size_t index = p.index;
         card->registerClickAction([data, index](aurore::View*) {
+            klog::info("home", "A: banner {} opened", index);
             game_page::open(data, index);
             return true;
         });
@@ -492,7 +521,10 @@ void HomeTab::show_icon(uint64_t game_id)
         // still on screen.
         const ui::Alive held = weak.lock();
         if (!held || !*held || gen != this->generation) return;
-        if (!config::get().popular_online || !config::get().atlas_pictures) return;
+        if (!config::get().popular_online || !config::get().atlas_pictures) {
+            klog::verbose("home", "no icon for {:016X}: Atlas pictures off", game_id);
+            return;
+        }
         const library::GameSignals* sig = popular_flow::signals()->find(library::base_of(game_id));
         const std::string           url = sig ? library::cover_url(*sig, COVER_SIZE) : "";
         if (!url.empty()) library_icons::picture(url, COVER_SIZE, COVER_SIZE, shown);
@@ -504,6 +536,7 @@ void HomeTab::add_covers(const std::string& title, const std::string& line, cons
                          const std::function<void(GameTile*, const Pick&)>& each)
 {
     if (picks.empty()) return;
+    klog::debug("home", "covers \"{}\": {} pick(s)", title, picks.size());
     aurore::Box* row = this->add_row(title, line, GameTile::WIDTH + 64);
     for (const Pick& p : picks) {
         const library::Title& t = p.title();
@@ -515,6 +548,7 @@ void HomeTab::add_covers(const std::string& title, const std::string& line, cons
         const auto   data = p.data;
         const size_t index = p.index;
         tile->registerClickAction([data, index](aurore::View*) {
+            klog::info("home", "A: cover {} opened", index);
             game_page::open(data, index);
             return true;
         });
@@ -540,6 +574,7 @@ void HomeTab::add_played(const std::string& title, const std::string& line, cons
                          const std::function<std::string(const insights::Played&)>& detail)
 {
     if (games.empty()) return;
+    klog::debug("home", "played \"{}\": {} game(s)", title, games.size());
     aurore::Box* row = this->add_row(title, line, GameTile::WIDTH + 64);
     const int  gen = this->generation;
     for (const insights::Played& p : games) {
@@ -550,6 +585,7 @@ void HomeTab::add_played(const std::string& title, const std::string& line, cons
         // Its page from a catalogue that has it, else the Library.
         const Pick found = p.found;
         tile->registerClickAction([found](aurore::View*) {
+            klog::info("home", "A: played game opened, on a server {}", found.data != nullptr);
             if (found.data) game_page::open(found.data, found.index);
             else ui::open_tab(tabs::library);
             return true;
@@ -576,6 +612,7 @@ void HomeTab::add_played(const std::string& title, const std::string& line, cons
 void HomeTab::add_wished(const std::vector<insights::Wished>& wished)
 {
     if (wished.empty()) return;
+    klog::debug("home", "wishlist row: {} game(s)", wished.size());
     aurore::Box* row = this->add_row("playshelf/home/wishlist"_i18n, "playshelf/home/wishlist_line"_i18n, GameTile::WIDTH + 64);
     for (const insights::Wished& w : wished) {
         GameTile* tile = nullptr;
@@ -587,6 +624,7 @@ void HomeTab::add_wished(const std::vector<insights::Wished>& wished)
             const auto   data = w.found.data;
             const size_t index = w.found.index;
             tile->registerClickAction([data, index](aurore::View*) {
+                klog::info("home", "A: wished game opened");
                 game_page::open(data, index);
                 return true;
             });
@@ -598,8 +636,11 @@ void HomeTab::add_wished(const std::vector<insights::Wished>& wished)
             const uint64_t    game_id = w.id;
             const std::string name = w.name;
             tile->registerClickAction([game_id, name](aurore::View*) {
-                ui::pick_actions(name, { ui::Choice("playshelf/wishlist/remove"_i18n, [game_id, name]() { wishlist::toggle(game_id, name); },
-                                                    "trash") },
+                klog::info("home", "A: wished game {:016X} not on a server yet", game_id);
+                ui::pick_actions(name, { ui::Choice("playshelf/wishlist/remove"_i18n, [game_id, name]() {
+                                             klog::info("home", "action: {:016X} off the wishlist", game_id);
+                                             wishlist::toggle(game_id, name);
+                                         }, "trash") },
                                  "playshelf/home/wish_waiting_long"_i18n);
                 return true;
             });
@@ -611,6 +652,7 @@ void HomeTab::add_wished(const std::vector<insights::Wished>& wished)
 void HomeTab::add_coming(const std::vector<insights::Coming>& coming)
 {
     if (coming.empty()) return;
+    klog::debug("home", "coming row: {} game(s)", coming.size());
     aurore::Box* row = this->add_row("playshelf/home/coming"_i18n, "playshelf/home/coming_line"_i18n, GameTile::WIDTH + 64);
     for (const insights::Coming& c : coming) {
         GameTile* tile = this->lone_tile(c.id, c.name, { day_text(c.date), "cadran/teal" });
@@ -621,9 +663,13 @@ void HomeTab::add_coming(const std::vector<insights::Coming>& coming)
         const std::string about = c.publisher.empty() ? day_text(c.date) : c.publisher + " · " + day_text(c.date);
         tile->registerClickAction([game_id, name, about](aurore::View*) {
             const bool on = wishlist::has(game_id);
+            klog::info("home", "A: {:016X} chosen, on the wishlist {}", game_id, on);
             ui::pick_actions(name,
                              { ui::Choice(on ? "playshelf/wishlist/remove"_i18n : "playshelf/wishlist/add"_i18n,
-                                          [game_id, name]() { wishlist::toggle(game_id, name); }, "heart") },
+                                          [game_id, name]() {
+                                              klog::info("home", "action: wishlist toggled for {:016X}", game_id);
+                                              wishlist::toggle(game_id, name);
+                                          }, "heart") },
                              about);
             return true;
         });
@@ -634,6 +680,7 @@ void HomeTab::add_coming(const std::vector<insights::Coming>& coming)
 void HomeTab::add_gaps(const std::vector<insights::SeriesGap>& gaps)
 {
     if (gaps.empty()) return;
+    klog::debug("home", "series gaps row: {} game(s)", gaps.size());
     aurore::Box* row = this->add_row("playshelf/home/series_gap"_i18n, "playshelf/home/series_gap_line"_i18n, GameTile::WIDTH + 64);
     for (const insights::SeriesGap& g : gaps) {
         GameTile* tile = this->lone_tile(g.id, g.name, { g.series, "cadran/teal" });
@@ -643,9 +690,13 @@ void HomeTab::add_gaps(const std::vector<insights::SeriesGap>& gaps)
         const std::string name = g.name, about = g.series;
         tile->registerClickAction([game_id, name, about](aurore::View*) {
             const bool on = wishlist::has(game_id);
+            klog::info("home", "A: {:016X} chosen, on the wishlist {}", game_id, on);
             ui::pick_actions(name,
                              { ui::Choice(on ? "playshelf/wishlist/remove"_i18n : "playshelf/wishlist/add"_i18n,
-                                          [game_id, name]() { wishlist::toggle(game_id, name); }, "heart") },
+                                          [game_id, name]() {
+                                              klog::info("home", "action: wishlist toggled for {:016X}", game_id);
+                                              wishlist::toggle(game_id, name);
+                                          }, "heart") },
                              about);
             return true;
         });

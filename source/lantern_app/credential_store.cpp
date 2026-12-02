@@ -3,6 +3,7 @@
 
 #include <aurore/extern/nlohmann/json.hpp>
 
+#include "util/klog.hpp"
 #include "util/paths.hpp"
 #include "util/secret_box.hpp"
 
@@ -44,12 +45,19 @@ json read_root(const std::string& path, bool& newer)
 {
     newer = false;
     std::string text;
-    if (!paths::read_file(path, text)) return json::object();
+    if (!paths::read_file(path, text)) {
+        klog::debug("lantern", "credentials: no file yet");
+        return json::object();
+    }
     json root = json::parse(text, nullptr, false);
-    if (!root.is_object()) return json::object();
+    if (!root.is_object()) {
+        klog::warn("lantern", "credentials: file is not a JSON object ({} bytes), read as empty", text.size());
+        return json::object();
+    }
     const auto s = root.find("schema");
     if (s != root.end() && (!s->is_number_integer() || s->get<int64_t>() != CREDENTIALS_SCHEMA)) {
         newer = !s->is_number_integer() || s->get<int64_t>() > CREDENTIALS_SCHEMA;
+        klog::warn("lantern", "credentials: schema not understood (newer={}), read as empty", newer);
         return json::object();
     }
     return root;
@@ -58,9 +66,16 @@ json read_root(const std::string& path, bool& newer)
 lantern::Result<void> write_root(const std::string& path, json root)
 {
     root["schema"] = CREDENTIALS_SCHEMA;
-    if (!paths::ensure_dir(paths::data_dir())) return lantern::fail(lantern::Category::storage, "cannot create the data folder");
+    if (!paths::ensure_dir(paths::data_dir())) {
+        klog::warn("lantern", "credentials: cannot create the data folder");
+        return lantern::fail(lantern::Category::storage, "cannot create the data folder");
+    }
     std::string why;
-    if (!paths::atomic_write(path, root.dump(2) + "\n", &why)) return lantern::fail(lantern::Category::storage, why);
+    if (!paths::atomic_write(path, root.dump(2) + "\n", &why)) {
+        klog::warn("lantern", "credentials: write failed: {}", why);
+        return lantern::fail(lantern::Category::storage, why);
+    }
+    klog::debug("lantern", "credentials: file written");
     return {};
 }
 }   // namespace
@@ -72,29 +87,51 @@ lantern::Result<std::optional<lantern::Credentials>> FileCredentialStore::load(s
     bool       newer = false;
     const json root  = read_root(path_, newer);
     const auto all   = root.find("servers");
-    if (all == root.end() || !all->is_object()) return std::optional<lantern::Credentials>{};
+    if (all == root.end() || !all->is_object()) {
+        klog::verbose("lantern", "credentials load: no servers section");
+        return std::optional<lantern::Credentials>{};
+    }
     const auto it = all->find(std::string(uid));
-    if (it == all->end() || !it->is_object()) return std::optional<lantern::Credentials>{};
+    if (it == all->end() || !it->is_object()) {
+        klog::verbose("lantern", "credentials load: no entry for this server ({} stored)", all->size());
+        return std::optional<lantern::Credentials>{};
+    }
 
     // A token this console cannot open (another console's, or changed) is
     // no token: the server is paired again.
     const auto sealed = it->find("token");
-    if (sealed == it->end() || !sealed->is_string()) return std::optional<lantern::Credentials>{};
+    if (sealed == it->end() || !sealed->is_string()) {
+        klog::debug("lantern", "credentials load: entry has no token");
+        return std::optional<lantern::Credentials>{};
+    }
     const auto token = secret_box::open(sealed->get<std::string>());
-    if (!token || token->empty()) return std::optional<lantern::Credentials>{};
+    if (!token || token->empty()) {
+        klog::warn("lantern", "credentials load: the token cannot be opened on this console, pair again");
+        return std::optional<lantern::Credentials>{};
+    }
 
     lantern::Credentials c{allocator};
     c.token.assign(*token);
     if (const auto k = it->find("key"); k != it->end() && k->is_string()) {
         const auto seed = secret_box::open(k->get<std::string>());
-        if (!seed) return std::optional<lantern::Credentials>{};
+        if (!seed) {
+            klog::warn("lantern", "credentials load: the device key cannot be opened");
+            return std::optional<lantern::Credentials>{};
+        }
         c.key = seed_of(*seed);
-        if (!c.key) return std::optional<lantern::Credentials>{};
+        if (!c.key) {
+            klog::warn("lantern", "credentials load: the device key is malformed");
+            return std::optional<lantern::Credentials>{};
+        }
     }
     if (const auto p = it->find("spki"); p != it->end() && p->is_string()) {
         c.spki = lantern::digest_from_hex(p->get<std::string>());
-        if (!c.spki) return std::optional<lantern::Credentials>{};
+        if (!c.spki) {
+            klog::warn("lantern", "credentials load: the pinned key is malformed");
+            return std::optional<lantern::Credentials>{};
+        }
     }
+    klog::debug("lantern", "credentials load: found (device key {}, pinned key {})", c.key.has_value(), c.spki.has_value());
     return std::optional<lantern::Credentials>{std::move(c)};
 }
 
@@ -102,9 +139,15 @@ lantern::Result<void> FileCredentialStore::store(std::string_view uid, const lan
 {
     bool  newer = false;
     json  root  = read_root(path_, newer);
-    if (newer) return lantern::fail(lantern::Category::storage, "lantern.json is from a newer PlayShelf");
+    if (newer) {
+        klog::warn("lantern", "credentials store: refused, the file is from a newer PlayShelf");
+        return lantern::fail(lantern::Category::storage, "lantern.json is from a newer PlayShelf");
+    }
     const auto token = secret_box::seal(std::string(credentials.token));
-    if (!token) return lantern::fail(lantern::Category::storage, "cannot seal the token");
+    if (!token) {
+        klog::warn("lantern", "credentials store: cannot seal the token");
+        return lantern::fail(lantern::Category::storage, "cannot seal the token");
+    }
 
     json entry = json::object();
     // What this build does not know of the entry stays.
@@ -117,7 +160,10 @@ lantern::Result<void> FileCredentialStore::store(std::string_view uid, const lan
     entry.erase("spki");
     if (credentials.key) {
         const auto key = secret_box::seal(to_hex(*credentials.key));
-        if (!key) return lantern::fail(lantern::Category::storage, "cannot seal the device key");
+        if (!key) {
+            klog::warn("lantern", "credentials store: cannot seal the device key");
+            return lantern::fail(lantern::Category::storage, "cannot seal the device key");
+        }
         entry["key"] = *key;
     }
     if (credentials.spki) {
@@ -126,6 +172,8 @@ lantern::Result<void> FileCredentialStore::store(std::string_view uid, const lan
     }
     if (!root.contains("servers") || !root["servers"].is_object()) root["servers"] = json::object();
     root["servers"][std::string(uid)] = entry;
+    klog::info("lantern", "credentials stored ({} servers, device key {}, pinned key {})", root["servers"].size(),
+               credentials.key.has_value(), credentials.spki.has_value());
     return write_root(path_, std::move(root));
 }
 
@@ -133,9 +181,16 @@ lantern::Result<void> FileCredentialStore::erase(std::string_view uid)
 {
     bool newer = false;
     json root  = read_root(path_, newer);
-    if (newer) return lantern::fail(lantern::Category::storage, "lantern.json is from a newer PlayShelf");
+    if (newer) {
+        klog::warn("lantern", "credentials erase: refused, the file is from a newer PlayShelf");
+        return lantern::fail(lantern::Category::storage, "lantern.json is from a newer PlayShelf");
+    }
     if (!root.contains("servers") || !root["servers"].is_object()) return {};
-    if (root["servers"].erase(std::string(uid)) == 0) return {};
+    if (root["servers"].erase(std::string(uid)) == 0) {
+        klog::debug("lantern", "credentials erase: nothing stored for this server");
+        return {};
+    }
+    klog::info("lantern", "credentials erased ({} servers left)", root["servers"].size());
     return write_root(path_, std::move(root));
 }
 

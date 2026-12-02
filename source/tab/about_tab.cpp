@@ -14,6 +14,7 @@
 #include "tab/help_tab.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 #include "util/update.hpp"
 #include "view/funding.hpp"
 
@@ -23,10 +24,12 @@ AboutTab::AboutTab()
     : TabBase("xml/tab/about.xml", false), list(this)
 {
     namespace kit = cadran::kit;
+    klog::debug("about", "about tab built");
     support_note->setSingleLine(false);
     // The changes of the running version (the bundled CHANGELOG.md). Seven
     // presses of a hidden Ⓨ turn the developer tools on.
     version->registerAction("playshelf/about/changelog_hint"_i18n, aurore::BUTTON_A, [](aurore::View*) {
+        klog::info("about", "A: changelog opened");
         aurore::Application::pushActivity(new ChangelogActivity());
         return true;
     }, false, false, aurore::SOUND_CLICK);
@@ -44,17 +47,20 @@ AboutTab::AboutTab()
 #endif
 
     update_cell->registerClickAction([](aurore::View*) {
+        klog::info("about", "A: update check asked");
         update_flow::check_now();
         return true;
     });
 
     help->setDetailText(ui::opens());
     help->registerClickAction([](aurore::View*) {
+        klog::info("about", "A: help opened");
         ui::open_screen(new HelpTab(), kit_text::str("prefs/help"));
         return true;
     });
 
     boreale->registerClickAction([](aurore::View*) {
+        klog::info("about", "A: Boreale family opened");
         ui::open_screen(new BorealeTab(), "playshelf/about/boreale"_i18n);
         return true;
     });
@@ -64,6 +70,7 @@ AboutTab::AboutTab()
     // change either: set once.
     credits->setDetailText(ui::opens("GPLv3"));
     credits->registerClickAction([](aurore::View*) {
+        klog::info("about", "A: credits opened");
         const auto line = [](const char* title, const std::string& value) {
             return aurore::getStr("playshelf/common/line", aurore::getStr(title), value);
         };
@@ -119,6 +126,7 @@ AboutTab::AboutTab()
 void AboutTab::count_version_press()
 {
     if (app::dev_mode()) {
+        klog::debug("about", "version press ignored: developer mode already on");
         ui::notify("playshelf/dev/already_on"_i18n);
         return;
     }
@@ -127,12 +135,14 @@ void AboutTab::count_version_press()
     if (now - this->last_version_press > 3000000) this->version_presses = 0;
     this->last_version_press = now;
     const int left = 7 - ++this->version_presses;
+    klog::verbose("about", "version press {}, {} left", this->version_presses, left);
     if (left > 0) {
         if (left == 1) ui::notify("playshelf/dev/presses_left_one"_i18n);
         else if (left <= 3) ui::notify(aurore::getStr("playshelf/dev/presses_left", left));
         return;
     }
     this->version_presses = 0;
+    klog::info("about", "developer mode turned on by seven presses");
     app::set_dev_mode(true, true, "playshelf/dev/enabled"_i18n,
                       "playshelf/dev/enabled"_i18n + " " + kit_text::str("toast/config_err"));
     ui::on_mode_changed();
@@ -141,6 +151,8 @@ void AboutTab::count_version_press()
 void AboutTab::refresh()
 {
     const auto& cfg = config::get();
+    klog::debug("about", "refresh: version {}, latest known \"{}\", last check \"{}\"", app::version(), cfg.update_latest,
+                cfg.update_checked);
     update_cell->setDetailText(cfg.update_checked.empty() ? "" : aurore::getStr("playshelf/tools/update_last", cfg.update_checked));
     std::string flags;
     if (app::read_only()) flags += " · " + "playshelf/tools/flag_read_only"_i18n;

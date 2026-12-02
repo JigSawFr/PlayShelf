@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "util/klog.hpp"
+
 namespace library
 {
 
@@ -32,13 +34,17 @@ RepairPlan plan_repair(const Title& title, const std::vector<Item>& items, const
     for (const Damaged& d : damaged) {
         const long i = item_for(title, items, d);
         if (i < 0) {
+            klog::debug("library", "repair: {:016X} (kind {}) is not in the catalogue", d.id, (int)d.kind);
             plan.missing.push_back(d);
             continue;
         }
         if (std::ranges::contains(plan.items, (size_t)i)) continue;
         plan.items.push_back((size_t)i);
         plan.bytes += items[(size_t)i].size;
+        klog::verbose("library", "repair: {:016X} -> item {}", d.id, i);
     }
+    klog::debug("library", "repair plan: {} damaged, {} to download ({} bytes), {} not offered", damaged.size(),
+                plan.items.size(), plan.bytes, plan.missing.size());
     return plan;
 }
 

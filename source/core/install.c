@@ -8,6 +8,8 @@
 #include <string.h>
 #include <switch.h>
 
+#include "bl_trace.h"
+
 static bool               s_open;
 static NcmContentStorage  s_storage;
 static NcmContentMetaDatabase s_meta;
@@ -58,20 +60,31 @@ static NcmContentMetaKey as_key(const CoreMetaKey *k)
 
 Result core_install_open(CoreStorage storage)
 {
-    if (s_open && s_storage_id == (NcmStorageId)storage) return 0;
+    if (s_open && s_storage_id == (NcmStorageId)storage) {
+        BL_TRACE(BL_LOG_VERBOSE, "core", "install services already open on storage %d", (int)storage);
+        return 0;
+    }
     core_install_close();
+    BL_TRACE(BL_LOG_DEBUG, "core", "opening install services on storage %d", (int)storage);
     Result rc = ncmInitialize();
-    if (R_FAILED(rc)) return rc;
+    BL_TRACE(BL_LOG_DEBUG, "core", "ncm init rc=0x%08X", (unsigned)rc);
+    if (R_FAILED(rc)) {
+        BL_TRACE(BL_LOG_WARN, "core", "ncm unavailable: 0x%08X", (unsigned)rc);
+        return rc;
+    }
     rc = ncmOpenContentStorage(&s_storage, (NcmStorageId)storage);
     if (R_SUCCEEDED(rc)) {
         rc = ncmOpenContentMetaDatabase(&s_meta, (NcmStorageId)storage);
+        BL_TRACE(BL_LOG_DEBUG, "core", "ncm meta database open rc=0x%08X", (unsigned)rc);
         if (R_FAILED(rc)) ncmContentStorageClose(&s_storage);
     }
     if (R_FAILED(rc)) {
+        BL_TRACE(BL_LOG_WARN, "core", "ncm storage open failed: 0x%08X", (unsigned)rc);
         ncmExit();
         return rc;
     }
     rc = smGetService(&s_es, "es");
+    BL_TRACE(BL_LOG_DEBUG, "core", "es service rc=0x%08X", (unsigned)rc);
     if (R_SUCCEEDED(rc)) rc = nsInitialize();
     if (R_SUCCEEDED(rc)) {
         if (hosversionBefore(3, 0, 0)) {
@@ -83,7 +96,9 @@ Result core_install_open(CoreStorage storage)
         }
     }
     if (R_SUCCEEDED(rc)) rc = splCryptoInitialize();
+    BL_TRACE(BL_LOG_DEBUG, "core", "ns/spl setup rc=0x%08X", (unsigned)rc);
     if (R_FAILED(rc)) {
+        BL_TRACE(BL_LOG_WARN, "core", "install services open failed: 0x%08X", (unsigned)rc);
         ncmContentMetaDatabaseClose(&s_meta);
         ncmContentStorageClose(&s_storage);
         ncmExit();
@@ -94,12 +109,16 @@ Result core_install_open(CoreStorage storage)
     }
     s_storage_id = (NcmStorageId)storage;
     s_open = true;
+    BL_TRACE(BL_LOG_INFO, "core", "install services open on storage %d", (int)storage);
     return 0;
 }
 
 void core_install_close(void)
 {
-    if (!s_open) return;
+    if (!s_open) {
+        BL_TRACE(BL_LOG_VERBOSE, "core", "install services not open, nothing to close");
+        return;
+    }
     ncmContentMetaDatabaseClose(&s_meta);
     ncmContentStorageClose(&s_storage);
     ncmExit();
@@ -108,6 +127,7 @@ void core_install_close(void)
     nsExit();
     splCryptoExit();
     s_open = false;
+    BL_TRACE(BL_LOG_DEBUG, "core", "install services closed");
 }
 
 Result core_content_has(const u8 id[16], bool *out)
@@ -120,7 +140,10 @@ Result core_placeholder_create(const u8 id[16], u64 size)
 {
     const NcmContentId     c = as_content(id);
     const NcmPlaceHolderId p = as_placeholder(id);
-    return ncmContentStorageCreatePlaceHolder(&s_storage, &c, &p, (s64)size);
+    const Result rc = ncmContentStorageCreatePlaceHolder(&s_storage, &c, &p, (s64)size);
+    BL_TRACE(BL_LOG_DEBUG, "core", "placeholder create %02X%02X.. size=%llu rc=0x%08X", id[0], id[1],
+             (unsigned long long)size, (unsigned)rc);
+    return rc;
 }
 
 Result core_placeholder_write(const u8 id[16], u64 offset, const void *data, size_t size)
@@ -131,21 +154,28 @@ Result core_placeholder_write(const u8 id[16], u64 offset, const void *data, siz
 
 Result core_placeholder_flush(void)
 {
-    return ncmContentStorageFlushPlaceHolder(&s_storage);
+    const Result rc = ncmContentStorageFlushPlaceHolder(&s_storage);
+    BL_TRACE(BL_LOG_VERBOSE, "core", "placeholder flush rc=0x%08X", (unsigned)rc);
+    return rc;
 }
 
 Result core_placeholder_register(const u8 id[16])
 {
     const NcmContentId     c = as_content(id);
     const NcmPlaceHolderId p = as_placeholder(id);
-    return ncmContentStorageRegister(&s_storage, &c, &p);
+    const Result           rc = ncmContentStorageRegister(&s_storage, &c, &p);
+    BL_TRACE(BL_LOG_DEBUG, "core", "placeholder register %02X%02X.. rc=0x%08X", id[0], id[1], (unsigned)rc);
+    return rc;
 }
 
 Result core_placeholder_register_as(const u8 placeholder[16], const u8 content[16])
 {
     const NcmContentId     c = as_content(content);
     const NcmPlaceHolderId p = as_placeholder(placeholder);
-    return ncmContentStorageRegister(&s_storage, &c, &p);
+    const Result           rc = ncmContentStorageRegister(&s_storage, &c, &p);
+    BL_TRACE(BL_LOG_DEBUG, "core", "placeholder %02X%02X.. registered as %02X%02X.. rc=0x%08X", placeholder[0],
+             placeholder[1], content[0], content[1], (unsigned)rc);
+    return rc;
 }
 
 Result core_content_size(const u8 id[16], u64 *out)
@@ -166,7 +196,8 @@ Result core_content_read(const u8 id[16], u64 offset, void *buf, size_t size)
 void core_placeholder_delete(const u8 id[16])
 {
     const NcmPlaceHolderId p = as_placeholder(id);
-    ncmContentStorageDeletePlaceHolder(&s_storage, &p);
+    const Result rc = ncmContentStorageDeletePlaceHolder(&s_storage, &p);
+    BL_TRACE(BL_LOG_DEBUG, "core", "placeholder delete %02X%02X.. rc=0x%08X", id[0], id[1], (unsigned)rc);
 }
 
 Result core_placeholder_has(const u8 id[16], bool *out)
@@ -187,6 +218,7 @@ Result core_placeholder_list(u8 (*out)[16], int max, int *count)
         for (s32 i = 0; i < n && i < max; i++) memcpy(out[i], ids[i].uuid.uuid, 16);
     if (R_SUCCEEDED(rc)) *count = n < max ? n : max;
     free(ids);
+    BL_TRACE(BL_LOG_DEBUG, "core", "placeholder list rc=0x%08X found=%d (max %d)", (unsigned)rc, (int)n, max);
     return rc;
 }
 
@@ -194,7 +226,14 @@ void core_content_delete(const u8 id[16])
 {
     const NcmContentId c = as_content(id);
     bool               has = false;
-    if (R_SUCCEEDED(ncmContentStorageHas(&s_storage, &has, &c)) && has) ncmContentStorageDelete(&s_storage, &c);
+    const Result rh = ncmContentStorageHas(&s_storage, &has, &c);
+    if (R_SUCCEEDED(rh) && has) {
+        const Result rd = ncmContentStorageDelete(&s_storage, &c);
+        BL_TRACE(BL_LOG_DEBUG, "core", "content delete %02X%02X.. rc=0x%08X", id[0], id[1], (unsigned)rd);
+    } else {
+        BL_TRACE(BL_LOG_VERBOSE, "core", "content delete %02X%02X.. skipped: has rc=0x%08X has=%d", id[0], id[1],
+                 (unsigned)rh, (int)has);
+    }
 }
 
 Result core_free_space(u64 *out)
@@ -202,6 +241,8 @@ Result core_free_space(u64 *out)
     s64          free_bytes = 0;
     const Result rc = ncmContentStorageGetFreeSpaceSize(&s_storage, &free_bytes);
     *out = R_SUCCEEDED(rc) && free_bytes > 0 ? (u64)free_bytes : 0;
+    BL_TRACE(BL_LOG_DEBUG, "core", "storage free space %llu bytes rc=0x%08X", (unsigned long long)*out,
+             (unsigned)rc);
     return rc;
 }
 
@@ -212,30 +253,55 @@ Result core_meta_get(const CoreMetaKey *key, void *buf, u64 buf_size, u64 *size,
     Result                  rc = ncmContentMetaDatabaseHas(&s_meta, &has, &k);
     *found = false;
     *size = 0;
-    if (R_FAILED(rc) || !has) return rc;
+    if (R_FAILED(rc) || !has) {
+        BL_TRACE(BL_LOG_DEBUG, "core", "meta %016llX v%u: has rc=0x%08X has=%d", (unsigned long long)key->id,
+                 (unsigned)key->version, (unsigned)rc, (int)has);
+        return rc;
+    }
     rc = ncmContentMetaDatabaseGetSize(&s_meta, size, &k);
-    if (R_FAILED(rc)) return rc;
+    if (R_FAILED(rc)) {
+        BL_TRACE(BL_LOG_WARN, "core", "meta %016llX size query failed: 0x%08X", (unsigned long long)key->id,
+                 (unsigned)rc);
+        return rc;
+    }
     *found = true;
-    if (!buf) return 0;
+    if (!buf) {
+        BL_TRACE(BL_LOG_DEBUG, "core", "meta %016llX v%u found, %llu bytes", (unsigned long long)key->id,
+                 (unsigned)key->version, (unsigned long long)*size);
+        return 0;
+    }
     u64 got = 0;
-    return ncmContentMetaDatabaseGet(&s_meta, &k, &got, buf, buf_size < *size ? buf_size : *size);
+    rc = ncmContentMetaDatabaseGet(&s_meta, &k, &got, buf, buf_size < *size ? buf_size : *size);
+    BL_TRACE(BL_LOG_DEBUG, "core", "meta %016llX v%u read %llu of %llu bytes rc=0x%08X",
+             (unsigned long long)key->id, (unsigned)key->version, (unsigned long long)got,
+             (unsigned long long)*size, (unsigned)rc);
+    return rc;
 }
 
 Result core_meta_set(const CoreMetaKey *key, const void *record, u64 size)
 {
     const NcmContentMetaKey k = as_key(key);
-    return ncmContentMetaDatabaseSet(&s_meta, &k, record, size);
+    const Result rc = ncmContentMetaDatabaseSet(&s_meta, &k, record, size);
+    BL_TRACE(BL_LOG_DEBUG, "core", "meta set %016llX v%u (%llu bytes) rc=0x%08X", (unsigned long long)key->id,
+             (unsigned)key->version, (unsigned long long)size, (unsigned)rc);
+    return rc;
 }
 
 Result core_meta_remove(const CoreMetaKey *key)
 {
     const NcmContentMetaKey k = as_key(key);
-    return ncmContentMetaDatabaseRemove(&s_meta, &k);
+    const Result rc = ncmContentMetaDatabaseRemove(&s_meta, &k);
+    BL_TRACE(BL_LOG_DEBUG, "core", "meta remove %016llX v%u rc=0x%08X", (unsigned long long)key->id,
+             (unsigned)key->version, (unsigned)rc);
+    return rc;
 }
 
 Result core_meta_commit(void)
 {
-    return ncmContentMetaDatabaseCommit(&s_meta);
+    const Result rc = ncmContentMetaDatabaseCommit(&s_meta);
+    BL_TRACE(BL_LOG_DEBUG, "core", "meta commit rc=0x%08X", (unsigned)rc);
+    if (R_FAILED(rc)) BL_TRACE(BL_LOG_WARN, "core", "meta commit failed: 0x%08X", (unsigned)rc);
+    return rc;
 }
 
 Result core_push_application_record(u64 application_id, const CoreMetaKey *key)
@@ -251,14 +317,22 @@ Result core_push_application_record(u64 application_id, const CoreMetaKey *key)
         u8  last_modified_event;
         u64 application_id;
     } in = {CORE_RECORD_INSTALLED, application_id};
-    return serviceDispatchIn(&s_ns_app, 16, in, .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_In},
-                             .buffers = {{&record, sizeof record}});
+    const Result rc = serviceDispatchIn(&s_ns_app, 16, in,
+                                        .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_In},
+                                        .buffers = {{&record, sizeof record}});
+    BL_TRACE(BL_LOG_DEBUG, "core", "push application record %016llX rc=0x%08X", (unsigned long long)application_id,
+             (unsigned)rc);
+    return rc;
 }
 
 Result core_replace_application_record(u64 application_id, const CoreMetaKey *keys, size_t count)
 {
     enum { MAX_KEYS = 8 };
-    if (count == 0 || count > MAX_KEYS) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    if (count == 0 || count > MAX_KEYS) {
+        BL_TRACE(BL_LOG_WARN, "core", "replace record %016llX: bad key count %u", (unsigned long long)application_id,
+                 (unsigned)count);
+        return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    }
     struct {
         NcmContentMetaKey key;
         u64               storage_id;
@@ -269,24 +343,36 @@ Result core_replace_application_record(u64 application_id, const CoreMetaKey *ke
     }
     // IApplicationManagerInterface 27: DeleteApplicationRecord(u64 application_id).
     Result rc = serviceDispatchIn(&s_ns_app, 27, application_id);
+    BL_TRACE(BL_LOG_DEBUG, "core", "delete application record %016llX rc=0x%08X", (unsigned long long)application_id,
+             (unsigned)rc);
     if (R_FAILED(rc)) return rc;
     const struct {
         u8  last_modified_event;
         u64 application_id;
     } in = {CORE_RECORD_INSTALLED, application_id};
-    return serviceDispatchIn(&s_ns_app, 16, in, .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_In},
-                             .buffers = {{records, count * sizeof records[0]}});
+    rc = serviceDispatchIn(&s_ns_app, 16, in, .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_In},
+                           .buffers = {{records, count * sizeof records[0]}});
+    BL_TRACE(BL_LOG_DEBUG, "core", "replace application record %016llX with %u keys rc=0x%08X",
+             (unsigned long long)application_id, (unsigned)count, (unsigned)rc);
+    return rc;
 }
 
 Result core_application_changed(u64 application_id, u32 launch_version)
 {
     // IApplicationManagerInterface 404: InvalidateApplicationControlCache(u64 application_id).
-    (void)serviceDispatchIn(&s_ns_app, 404, application_id);
+    const Result rcc = serviceDispatchIn(&s_ns_app, 404, application_id);
+    BL_TRACE(BL_LOG_DEBUG, "core", "control cache invalidate %016llX rc=0x%08X", (unsigned long long)application_id,
+             (unsigned)rcc);
     if (launch_version == 0) return 0;
     Result rc = avmInitialize();
-    if (R_FAILED(rc)) return rc;
+    if (R_FAILED(rc)) {
+        BL_TRACE(BL_LOG_WARN, "core", "avm unavailable: 0x%08X", (unsigned)rc);
+        return rc;
+    }
     rc = avmPushLaunchVersion(application_id, launch_version);
     avmExit();
+    BL_TRACE(BL_LOG_DEBUG, "core", "launch version %u pushed for %016llX rc=0x%08X", (unsigned)launch_version,
+             (unsigned long long)application_id, (unsigned)rc);
     return rc;
 }
 
@@ -294,13 +380,20 @@ Result core_romfs_read_all(u64 application_id, CoreReadProgress progress, void *
 {
     *opened = false;
     FsStorage storage;
-    if (R_FAILED(fsOpenDataStorageByProgramId(&storage, application_id))) return 0;
+    const Result ro = fsOpenDataStorageByProgramId(&storage, application_id);
+    if (R_FAILED(ro)) {
+        BL_TRACE(BL_LOG_DEBUG, "core", "romfs of %016llX not readable: 0x%08X", (unsigned long long)application_id,
+                 (unsigned)ro);
+        return 0;
+    }
     *opened = true;
     s64    size = 0;
     Result rc = fsStorageGetSize(&storage, &size);
     enum { PIECE = 4 << 20 };
     void *buffer = R_SUCCEEDED(rc) ? malloc(PIECE) : NULL;
     if (R_SUCCEEDED(rc) && !buffer) rc = MAKERESULT(Module_Libnx, LibnxError_OutOfMemory);
+    BL_TRACE(BL_LOG_DEBUG, "core", "romfs of %016llX: %lld bytes, rc=0x%08X", (unsigned long long)application_id,
+             (long long)size, (unsigned)rc);
     for (s64 at = 0; R_SUCCEEDED(rc) && at < size; at += PIECE) {
         const s64 n = size - at < PIECE ? size - at : PIECE;
         rc = fsStorageRead(&storage, at, buffer, (u64)n);
@@ -308,14 +401,20 @@ Result core_romfs_read_all(u64 application_id, CoreReadProgress progress, void *
     }
     free(buffer);
     fsStorageClose(&storage);
+    BL_TRACE(BL_LOG_DEBUG, "core", "romfs read of %016llX finished rc=0x%08X", (unsigned long long)application_id,
+             (unsigned)rc);
     return rc;
 }
 
 Result core_import_ticket(const void *ticket, size_t ticket_size, const void *cert, size_t cert_size)
 {
-    return serviceDispatch(&s_es, 1,
-                           .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_In, SfBufferAttr_HipcMapAlias | SfBufferAttr_In},
-                           .buffers = {{ticket, ticket_size}, {cert, cert_size}});
+    const Result rc = serviceDispatch(
+        &s_es, 1,
+        .buffer_attrs = {SfBufferAttr_HipcMapAlias | SfBufferAttr_In, SfBufferAttr_HipcMapAlias | SfBufferAttr_In},
+        .buffers = {{ticket, ticket_size}, {cert, cert_size}});
+    BL_TRACE(BL_LOG_DEBUG, "core", "ticket import (%u bytes, cert %u) rc=0x%08X", (unsigned)ticket_size,
+             (unsigned)cert_size, (unsigned)rc);
+    return rc;
 }
 
 Result core_header_key(u8 out[32])
@@ -324,15 +423,22 @@ Result core_header_key(u8 out[32])
     Result rc = splCryptoGenerateAesKek(HEADER_KEK_SOURCE, 0, 0, kek);
     if (R_SUCCEEDED(rc)) rc = splCryptoGenerateAesKey(kek, HEADER_KEY_SOURCE, out);
     if (R_SUCCEEDED(rc)) rc = splCryptoGenerateAesKey(kek, HEADER_KEY_SOURCE + 16, out + 16);
+    BL_TRACE(BL_LOG_DEBUG, "core", "header key derivation rc=0x%08X", (unsigned)rc);
+    if (R_FAILED(rc)) BL_TRACE(BL_LOG_WARN, "core", "header key derivation failed: 0x%08X", (unsigned)rc);
     return rc;
 }
 
 Result core_unwrap_key(u8 generation, u8 index, const u8 in[16], u8 out[16])
 {
-    if (index > 2) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    if (index > 2) {
+        BL_TRACE(BL_LOG_WARN, "core", "key unwrap: bad key area index %u", (unsigned)index);
+        return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    }
     u8     kek[16];
     Result rc = splCryptoGenerateAesKek(KEY_AREA_KEY_SOURCE[index], generation, 0, kek);
     if (R_SUCCEEDED(rc)) rc = splCryptoGenerateAesKey(kek, in, out);
+    BL_TRACE(BL_LOG_DEBUG, "core", "key area key unwrap gen=%u index=%u rc=0x%08X", (unsigned)generation,
+             (unsigned)index, (unsigned)rc);
     return rc;
 }
 
@@ -342,18 +448,30 @@ Result core_installed_list(CoreMetaKey *out, int max, int *count)
 {
     *count = 0;
     const Result rc = ncmInitialize();
-    if (R_FAILED(rc)) return rc;
+    if (R_FAILED(rc)) {
+        BL_TRACE(BL_LOG_WARN, "core", "ncm unavailable for installed list: 0x%08X", (unsigned)rc);
+        return rc;
+    }
     const NcmStorageId storages[2] = {NcmStorageId_SdCard, NcmStorageId_BuiltInUser};
     for (int i = 0; i < 2 && *count < max; i++) {
         NcmContentMetaDatabase db;
-        if (R_FAILED(ncmOpenContentMetaDatabase(&db, storages[i]))) continue;
+        const Result ro = ncmOpenContentMetaDatabase(&db, storages[i]);
+        if (R_FAILED(ro)) {
+            BL_TRACE(BL_LOG_DEBUG, "core", "installed list: storage %d unavailable: 0x%08X", (int)storages[i],
+                     (unsigned)ro);
+            continue;
+        }
         s32 total = 0, written = 0;
-        if (R_SUCCEEDED(ncmContentMetaDatabaseList(&db, &total, &written, (NcmContentMetaKey *)(out + *count), (s32)(max - *count),
-                                                   NcmContentMetaType_Unknown, 0, 0, UINT64_MAX, NcmContentInstallType_Full)))
-            *count += written;
+        const Result rl = ncmContentMetaDatabaseList(&db, &total, &written, (NcmContentMetaKey *)(out + *count),
+                                                     (s32)(max - *count), NcmContentMetaType_Unknown, 0, 0, UINT64_MAX,
+                                                     NcmContentInstallType_Full);
+        BL_TRACE(BL_LOG_DEBUG, "core", "installed list: storage %d rc=0x%08X total=%d written=%d", (int)storages[i],
+                 (unsigned)rl, (int)total, (int)written);
+        if (R_SUCCEEDED(rl)) *count += written;
         ncmContentMetaDatabaseClose(&db);
     }
     ncmExit();
+    BL_TRACE(BL_LOG_DEBUG, "core", "installed list: %d entries", *count);
     return 0;
 }
 

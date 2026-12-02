@@ -3,10 +3,12 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 
 #include "action/library_flow.hpp"
 #include "action/library_icons.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 #include "view/game_tile.hpp"
 #include "view/tool_chip.hpp"
 
@@ -23,7 +25,10 @@ void show(ToolChip* chip, bool homebrew)
 void pick(bool homebrew, std::function<void(bool)> then)
 {
     const std::vector<std::string> labels = { "playshelf/library/kind_games"_i18n, "playshelf/tabs/homebrew"_i18n };
-    ui::pick("playshelf/library/kind"_i18n, labels, homebrew ? 1 : 0, [then](int i) { then(i == 1); });
+    ui::pick("playshelf/library/kind"_i18n, labels, homebrew ? 1 : 0, [then](int i) {
+        klog::info("homebrew", "kind chosen: {}", i == 1 ? "homebrew" : "games");
+        then(i == 1);
+    });
 }
 
 } // namespace homebrew_kind
@@ -62,17 +67,20 @@ bool before(const lantern_app::HomebrewItem& a, const lantern_app::HomebrewItem&
 HomebrewPanel::HomebrewPanel(aurore::Box* tiles_box, aurore::Label* status_label)
     : host(tiles_box), status(status_label)
 {
+    klog::debug("homebrew", "homebrew panel built");
     this->status->setSingleLine(false);   // a long reason wraps instead of running under the rail
 }
 
 HomebrewPanel::~HomebrewPanel()
 {
+    klog::debug("homebrew", "homebrew panel deleted");
     *this->alive = false;
 }
 
 void HomebrewPanel::show(const library::Server& s, const std::string& q, bool only_installed, Order by)
 {
     if (s.id != this->server.id) {
+        klog::debug("homebrew", "panel: another server shown, state dropped");
         this->data = nullptr;
         this->why_failed.clear();
         this->built_key.clear();
@@ -83,7 +91,10 @@ void HomebrewPanel::show(const library::Server& s, const std::string& q, bool on
     this->order = by;
     if (!this->data) {
         const auto held = homebrew_flow::loaded();
-        if (held && held->server.id == s.id) this->data = held;
+        if (held && held->server.id == s.id) {
+            klog::debug("homebrew", "panel: list already read, {} item(s)", held->list.items.size());
+            this->data = held;
+        }
     }
     if (!this->data && !this->waiting && this->why_failed.empty()) {
         this->load();
@@ -94,6 +105,7 @@ void HomebrewPanel::show(const library::Server& s, const std::string& q, bool on
 
 void HomebrewPanel::reload()
 {
+    klog::info("homebrew", "reload of the homebrew list asked, waiting {}", this->waiting);
     this->data = nullptr;
     this->why_failed.clear();
     this->built_key.clear();
@@ -103,6 +115,7 @@ void HomebrewPanel::reload()
 void HomebrewPanel::load()
 {
     this->waiting = true;
+    klog::debug("homebrew", "reading the homebrew list");
     ui::set_text(this->status, "playshelf/homebrew/reading"_i18n);
     const std::string asked = this->server.id;
     homebrew_flow::load(this->server, ui::guarded(this->alive, [this, asked](std::shared_ptr<const homebrew_flow::Loaded> d, std::string why) {
@@ -110,6 +123,7 @@ void HomebrewPanel::load()
         // Another server shown meanwhile, or the answer was another one's
         // (a read for the start-up): read again for this one.
         if (asked != this->server.id || (d && d->server.id != this->server.id)) {
+            klog::debug("homebrew", "answer is for another server: read again");
             this->data = nullptr;
             this->load();
             return;
@@ -120,6 +134,8 @@ void HomebrewPanel::load()
 
 void HomebrewPanel::present(const std::shared_ptr<const homebrew_flow::Loaded>& d, const std::string& why)
 {
+    if (!d) klog::warn("homebrew", "homebrew list not read: {}", why);
+    else klog::debug("homebrew", "homebrew list read: {} item(s)", d->list.items.size());
     this->data = d;
     this->why_failed = why;
     this->built_key.clear();
@@ -129,12 +145,14 @@ void HomebrewPanel::present(const std::shared_ptr<const homebrew_flow::Loaded>& 
 void HomebrewPanel::rebuild()
 {
     if (!this->data) {
+        klog::debug("homebrew", "rebuild: no data, failed \"{}\"", this->why_failed);
         this->shown_count = 0;
         if (!this->waiting && !this->why_failed.empty())
             ui::set_text(this->status, aurore::getStr("playshelf/homebrew/failed", this->why_failed));
         return;
     }
     const auto& items = this->data->list.items;
+    const auto  started = std::chrono::steady_clock::now();
     std::vector<size_t> keep;
     for (size_t i = 0; i < items.size(); i++) {
         const auto standing = homebrew_flow::standing(items[i]);
@@ -149,7 +167,10 @@ void HomebrewPanel::rebuild()
     ui::set_text(this->status, items.empty()    ? "playshelf/homebrew/none"_i18n
                                : keep.empty()   ? (this->installed_only && this->query.empty() ? "playshelf/homebrew/none_installed"_i18n : " ")
                                                 : aurore::getStr("playshelf/homebrew/count", keep.size(), this->data->server.name));
-    if (key == this->built_key) return;
+    if (key == this->built_key) {
+        klog::verbose("homebrew", "rebuild skipped: {} item(s) unchanged", keep.size());
+        return;
+    }
     this->built_key = key;
 
     // New tiles in a new box, the focus moved, then the old one removed.
@@ -170,6 +191,7 @@ void HomebrewPanel::rebuild()
         all->set_active(true);
         all->setMarginBottom(12);
         all->registerClickAction([this](aurore::View*) {
+            klog::info("homebrew", "A: update all ({} update(s))", this->entries.size());
             this->update_all();
             return true;
         });
@@ -194,6 +216,9 @@ void HomebrewPanel::rebuild()
         if (inside && first) aurore::Application::giveFocus(first);
         this->host->removeView(old);
     }
+    klog::debug("homebrew", "rebuilt: {} of {} item(s) shown, {} update(s), order {}, {} query char(s), {} ms", keep.size(), items.size(),
+                updates, (int)this->order, this->query.size(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
 }
 
 GameTile* HomebrewPanel::make_tile(size_t index)
@@ -218,6 +243,7 @@ GameTile* HomebrewPanel::make_tile(size_t index)
         break;
     }
     tile->registerClickAction([this, index](aurore::View*) {
+        klog::info("homebrew", "A: item {} opened", index);
         this->open_item(index);
         return true;
     });
@@ -238,10 +264,14 @@ GameTile* HomebrewPanel::make_tile(size_t index)
 // The sheet of an entry: what it is, then what can be done with it.
 void HomebrewPanel::open_item(size_t index)
 {
-    if (!this->data || index >= this->data->list.items.size()) return;
+    if (!this->data || index >= this->data->list.items.size()) {
+        klog::debug("homebrew", "item {} not opened: out of range", index);
+        return;
+    }
     const auto& item = this->data->list.items[index];
     const auto  st = homebrew_flow::standing(item);
     const std::string item_id(item.entry.id);
+    klog::debug("homebrew", "item {} sheet: standing {}, size {}, port {}", item_id, (int)st, item.size, item.entry.port.has_value());
 
     std::string about = item.version;
     if (!item.author.empty()) about += (about.empty() ? "" : " · ") + item.author;
@@ -268,16 +298,24 @@ void HomebrewPanel::open_item(size_t index)
 
 void HomebrewPanel::install(size_t index)
 {
-    if (ui::refuse_read_only() || !this->data || index >= this->data->list.items.size()) return;
+    if (ui::refuse_read_only() || !this->data || index >= this->data->list.items.size()) {
+        klog::warn("homebrew", "install refused: read-only mode or no such item");
+        return;
+    }
     if (homebrew_flow::busy()) {
+        klog::warn("homebrew", "install refused: another operation is running");
         ui::info("playshelf/homebrew/busy"_i18n);
         return;
     }
     const std::string name = this->data->list.items[index].name;
+    klog::info("homebrew", "install asked: item {}", std::string(this->data->list.items[index].entry.id));
     aurore::Dialog*   dialog = ui::dialog(aurore::getStr("playshelf/homebrew/installing", name));
     dialog->open();
     homebrew_flow::install(this->data, index, ui::guarded(this->alive, [this, dialog, name](std::string why) {
         dialog->close();
+        if (why == homebrew_flow::DECLINED) klog::info("homebrew", "install declined");
+        else if (!why.empty()) klog::warn("homebrew", "install failed: {}", why);
+        else klog::info("homebrew", "install done");
         if (why == homebrew_flow::DECLINED) {}
         else if (!why.empty()) ui::error(aurore::getStr("playshelf/homebrew/install_failed", name), why);
         else {
@@ -292,14 +330,19 @@ void HomebrewPanel::install(size_t index)
 
 void HomebrewPanel::update_all()
 {
-    if (ui::refuse_read_only() || !this->data) return;
+    if (ui::refuse_read_only() || !this->data) {
+        klog::warn("homebrew", "update all refused: read-only mode or no data");
+        return;
+    }
     if (homebrew_flow::busy()) {
+        klog::warn("homebrew", "update all refused: another operation is running");
         ui::info("playshelf/homebrew/busy"_i18n);
         return;
     }
     auto todo = std::make_shared<std::vector<size_t>>();
     for (size_t i = 0; i < this->data->list.items.size(); i++)
         if (homebrew_flow::standing(this->data->list.items[i]) == homebrew_flow::Standing::Update) todo->push_back(i);
+    klog::info("homebrew", "update all: {} item(s) to update", todo->size());
     if (!todo->empty()) this->update_step(todo, 0, 0);
 }
 
@@ -309,18 +352,21 @@ void HomebrewPanel::update_all()
 void HomebrewPanel::update_step(const std::shared_ptr<std::vector<size_t>>& todo, size_t at, size_t done)
 {
     if (at >= todo->size()) {
+        klog::info("homebrew", "update all finished: {} of {} installed", done, todo->size());
         this->built_key.clear();
         this->rebuild();
         if (done > 0) ui::info(aurore::getStr("playshelf/homebrew/updated_all", done));
         return;
     }
     const std::string name = this->data->list.items[(*todo)[at]].name;
+    klog::debug("homebrew", "update step {}/{}", at + 1, todo->size());
     aurore::Dialog*   dialog = ui::dialog(aurore::getStr("playshelf/homebrew/updating", name, at + 1, todo->size()));
     dialog->open();
     homebrew_flow::install(this->data, (*todo)[at], ui::guarded(this->alive, [this, dialog, name, todo, at, done](std::string why) {
         dialog->close();
         this->built_key.clear();
         if (!why.empty() && why != homebrew_flow::DECLINED) {
+            klog::warn("homebrew", "update step {} failed: {}", at + 1, why);
             ui::error(aurore::getStr("playshelf/homebrew/install_failed", name), why);
             this->rebuild();
             return;
@@ -331,8 +377,12 @@ void HomebrewPanel::update_step(const std::shared_ptr<std::vector<size_t>>& todo
 
 void HomebrewPanel::remove(const std::string& id)
 {
-    if (ui::refuse_read_only()) return;
+    if (ui::refuse_read_only()) {
+        klog::warn("homebrew", "removal refused: read-only mode");
+        return;
+    }
     const std::string why = homebrew_flow::remove(id);
+    klog::info("homebrew", "removal of {}: {}", id, why.empty() ? "done" : why);
     if (!why.empty()) ui::error("playshelf/homebrew/remove_failed"_i18n, why);
     this->built_key.clear();
     this->rebuild();
@@ -342,10 +392,13 @@ void HomebrewPanel::check_data(size_t index)
 {
     if (!this->data || index >= this->data->list.items.size()) return;
     const std::string name = this->data->list.items[index].name;
+    klog::info("homebrew", "check of the game data asked: item {}", std::string(this->data->list.items[index].entry.id));
     aurore::Dialog*   dialog = ui::dialog("playshelf/homebrew/checking_data"_i18n);
     dialog->open();
     homebrew_flow::check_data(this->data->list.items[index], ui::guarded(this->alive, [dialog, name](lantern_app::PortData got) {
         dialog->close();
+        klog::debug("homebrew", "data check: error \"{}\", ready {}, unverified {}, {} missing", got.error, got.ready, got.unverified,
+                    got.missing.size());
         if (!got.error.empty()) {
             ui::error(aurore::getStr("playshelf/homebrew/data_failed", name), got.error);
         } else if (got.ready) {

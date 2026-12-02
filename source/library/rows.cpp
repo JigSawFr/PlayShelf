@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "util/klog.hpp"
+
 namespace library
 {
 
@@ -20,6 +22,7 @@ double tonight_quality(uint64_t play_s, uint32_t launches, const Renown& renown,
 {
     if (play_s >= TONIGHT_PLAY_S || launches >= TONIGHT_LAUNCHES || renown.score < TONIGHT_RENOWN) return 0;
     const double quality = quality_of(renown, players_rating);
+    klog::verbose("insights", "tonight: quality {:.2f} (threshold {:.2f})", quality, (double)TONIGHT_QUALITY);
     return quality >= TONIGHT_QUALITY ? quality : 0;
 }
 
@@ -37,6 +40,7 @@ Series series_of(const std::vector<Owned>& owned, const SignalBook& signals)
                 auto& m = mine[t.id];
                 if (o.weight > m.first) m = { o.weight, t.label };
             }
+    klog::debug("insights", "series of the owned games: {} series from {} games", mine.size(), owned.size());
     return mine;
 }
 
@@ -61,6 +65,8 @@ std::vector<SeriesGame> series_gaps(const SignalBook& signals, const Series& min
         if (out.size() >= max) break;
         out.push_back(std::move(f.second));
     }
+    klog::debug("insights", "series gaps: {} found among {} series, {} shown (max {})", found.size(), mine.size(), out.size(),
+                max);
     return out;
 }
 

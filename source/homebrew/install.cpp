@@ -2,6 +2,8 @@
 #include "homebrew/install.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <cerrno>
 #include <cstdio>
 #include <set>
 #include <unistd.h>
@@ -9,6 +11,7 @@
 #include <aurore/extern/nlohmann/json.hpp>
 
 #include "saves/archive.hpp"
+#include "util/klog.hpp"
 #include "util/paths.hpp"
 #include "util/sha256.hpp"
 
@@ -26,7 +29,10 @@ std::string str(const lantern::String& s) { return std::string(s.data(), s.size(
 bool hash_file(const std::string& path, uint64_t* size, std::string* hex)
 {
     FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return false;
+    if (!f) {
+        klog::warn("homebrew", "hash: file cannot be opened (errno {})", errno);
+        return false;
+    }
     Sha256         h;
     uint8_t        buf[64 * 1024];
     uint64_t       total = 0;
@@ -39,15 +45,20 @@ bool hash_file(const std::string& path, uint64_t* size, std::string* hex)
     std::fclose(f);
     *size = total;
     *hex = h.hex();
+    klog::verbose("homebrew", "hash: {} bytes read, ok={}", total, ok);
     return ok;
 }
 
 bool copy_file(const std::string& from, const std::string& to)
 {
     FILE* in = std::fopen(from.c_str(), "rb");
-    if (!in) return false;
+    if (!in) {
+        klog::warn("homebrew", "copy: source cannot be opened (errno {})", errno);
+        return false;
+    }
     FILE* out = std::fopen(to.c_str(), "wb");
     if (!out) {
+        klog::warn("homebrew", "copy: target cannot be opened (errno {})", errno);
         std::fclose(in);
         return false;
     }
@@ -78,13 +89,16 @@ bool put_in_place(const std::string& from, const std::string& to, std::string* w
 {
     if (!paths::ensure_dir(parent_of(to))) {
         *why = "a folder could not be made for " + to;
+        klog::warn("homebrew", "{}", *why);
         return false;
     }
     std::string e;
     if (!paths::replace_file(to, from, "", &e)) {
         *why = "could not write " + to + (e.empty() ? "" : ": " + e);
+        klog::warn("homebrew", "{}", *why);
         return false;
     }
+    klog::verbose("homebrew", "placed {}", to);
     return true;
 }
 }   // namespace
@@ -94,14 +108,24 @@ bool Book::load(const std::string& path)
     this->records.clear();
     this->newer = false;
     std::string text;
-    if (!paths::read_file(path, text)) return true;   // none yet
+    if (!paths::read_file(path, text)) {
+        klog::debug("homebrew", "book: none yet");
+        return true;   // none yet
+    }
     const auto doc = nlohmann::json::parse(text, nullptr, false);
-    if (!doc.is_object() || !doc.contains("schema") || !doc["schema"].is_number_integer()) return false;
+    if (!doc.is_object() || !doc.contains("schema") || !doc["schema"].is_number_integer()) {
+        klog::warn("homebrew", "book: homebrew.json unreadable ({} bytes)", text.size());
+        return false;
+    }
     if (doc["schema"].get<int>() > SCHEMA) {
+        klog::warn("homebrew", "book: schema {} is newer than {}, left alone", doc["schema"].get<int>(), SCHEMA);
         this->newer = true;
         return true;
     }
-    if (!doc.contains("installed") || !doc["installed"].is_array()) return true;
+    if (!doc.contains("installed") || !doc["installed"].is_array()) {
+        klog::debug("homebrew", "book: no installed list");
+        return true;
+    }
     for (const auto& r : doc["installed"]) {
         if (!r.is_object() || !r.contains("id") || !r["id"].is_string() || this->records.size() >= MAX_RECORDS) continue;
         Record rec;
@@ -114,14 +138,19 @@ bool Book::load(const std::string& path)
         if (r.contains("files") && r["files"].is_array())
             for (const auto& f : r["files"])
                 if (f.is_string() && rec.files.size() < MAX_FILES) rec.files.push_back(f.get<std::string>());
+        klog::verbose("homebrew", "book: {} v{} ({} files{})", rec.id, rec.version, rec.files.size(), rec.pending ? ", pending" : "");
         if (!rec.id.empty()) this->records[rec.id] = std::move(rec);
     }
+    klog::debug("homebrew", "book: {} installed records read", this->records.size());
     return true;
 }
 
 bool Book::save(const std::string& path) const
 {
-    if (this->newer) return false;   // never over a newer schema
+    if (this->newer) {
+        klog::warn("homebrew", "book: save refused, the file is from a newer schema");
+        return false;   // never over a newer schema
+    }
     nlohmann::json list = nlohmann::json::array();
     for (const auto& [id, r] : this->records) {
         nlohmann::json j = { { "id", r.id }, { "version", r.version }, { "platform", r.platform }, { "server", r.server_uid },
@@ -130,7 +159,10 @@ bool Book::save(const std::string& path) const
         list.push_back(std::move(j));
     }
     nlohmann::json doc = { { "schema", SCHEMA }, { "installed", list } };
-    return paths::atomic_write(path, doc.dump(1));
+    const bool     ok = paths::atomic_write(path, doc.dump(1));
+    if (ok) klog::debug("homebrew", "book: saved {} records", this->records.size());
+    else klog::warn("homebrew", "book: save failed ({} records)", this->records.size());
+    return ok;
 }
 
 const Record* Book::find(const std::string& id) const
@@ -141,19 +173,32 @@ const Record* Book::find(const std::string& id) const
 
 void Book::put(const Record& record)
 {
-    if (this->records.size() < MAX_RECORDS || this->records.count(record.id)) this->records[record.id] = record;
+    if (this->records.size() < MAX_RECORDS || this->records.count(record.id)) {
+        this->records[record.id] = record;
+        klog::debug("homebrew", "book: {} v{} recorded ({} files, {} entries)", record.id, record.version, record.files.size(),
+                    this->records.size());
+    } else {
+        klog::warn("homebrew", "book: record dropped, {} entries is the limit", MAX_RECORDS);
+    }
 }
 
-void Book::erase(const std::string& id) { this->records.erase(id); }
+void Book::erase(const std::string& id)
+{
+    const size_t gone = this->records.erase(id);
+    klog::debug("homebrew", "book: {} erased ({} removed, {} left)", id, gone, this->records.size());
+}
 
 Outcome install(const lantern::Homebrew& entry, const std::string& package_file, const std::string& sd_root,
                 const std::string& staging, const Record* old, const Consent& consent, const Begin& begin)
 {
     Outcome out;
+    const auto t0 = std::chrono::steady_clock::now();
     const auto fail = [&out](const std::string& why) {
         out.why = why;
+        klog::warn("homebrew", "install failed: {}", why);
         return out;
     };
+    klog::info("homebrew", "install: {} v{} ({} update)", str(entry.id), str(entry.version), old ? "an" : "no");
 
     const auto pick = lantern::pick_package(entry, "");
     if (!pick) return fail("no package fits this console: " + std::string(pick.error().detail()));
@@ -162,12 +207,15 @@ Outcome install(const lantern::Homebrew& entry, const std::string& package_file,
     if (!plan) return fail("refused: " + std::string(plan.error().detail()));
     if (plan->placement == lantern::Placement::system_installer) return fail("this console has no installer for it");
     if (plan->files.empty() || plan->files.size() > MAX_FILES) return fail("the package lists no file, or too many");
+    klog::debug("homebrew", "install plan: {} files, placement {}", plan->files.size(), (int)plan->placement);
 
     std::vector<std::string> asks;
     for (const auto& f : plan->files)
         if (f.needs_consent) asks.push_back(str(f.path));
+    klog::debug("homebrew", "install: {} files need consent", asks.size());
     if (!asks.empty() && !(consent && consent(asks))) {
         out.declined = true;
+        klog::info("homebrew", "install: declined by the user");
         return fail("declined");
     }
 
@@ -175,6 +223,7 @@ Outcome install(const lantern::Homebrew& entry, const std::string& package_file,
     std::string hex;
     if (!hash_file(package_file, &size, &hex)) return fail("the downloaded package could not be read");
     const auto want = lantern::to_hex(package.sha256);
+    klog::debug("homebrew", "install: package hashed, {} bytes (announced {})", size, package.size);
     if (size != package.size || hex != std::string(want.data(), want.size())) return fail("the package is not the one announced");
 
     out.record.id = str(entry.id);
@@ -211,6 +260,7 @@ Outcome install(const lantern::Homebrew& entry, const std::string& package_file,
             std::remove(part.c_str());
             return fail(why);
         }
+        klog::debug("homebrew", "install: single file placed");
     } else {
         std::string why;
         if (!save_archive::clear_dir(staging, &why) && paths::file_exists(staging)) return fail(why);
@@ -222,6 +272,7 @@ Outcome install(const lantern::Homebrew& entry, const std::string& package_file,
             if (!e.folder) listed.insert(e.name);
         std::set<std::string> promised;
         for (const auto& f : plan->files) promised.insert(str(f.path).substr(1));   // "/switch/x" -> "switch/x"
+        klog::debug("homebrew", "install: archive holds {} files, manifest lists {}", listed.size(), promised.size());
         if (listed != promised) return fail("the archive does not hold exactly the files its manifest lists");
         if (!save_archive::unzip_to(package_file, staging, nullptr, nullptr, &why)) return fail("unpacking failed: " + why);
         for (const auto& f : plan->files) {
@@ -231,6 +282,7 @@ Outcome install(const lantern::Homebrew& entry, const std::string& package_file,
             const auto        digest = lantern::to_hex(f.sha256);
             if (!hash_file(at, &n, &h) || n != f.size || h != std::string(digest.data(), digest.size()))
                 return fail(name + " is not what the manifest says");
+            klog::verbose("homebrew", "install: {} checked ({} bytes)", name, n);
             moves.push_back({ str(f.path), at });
         }
         if (!note_pending()) return fail("homebrew.json could not be written");
@@ -243,14 +295,20 @@ Outcome install(const lantern::Homebrew& entry, const std::string& package_file,
     if (old) {
         const std::set<std::string> now(out.record.files.begin(), out.record.files.end());
         for (const auto& p : old->files)
-            if (!now.count(p) && std::remove(join(sd_root, p).c_str()) == 0) out.removed.push_back(p);
+            if (!now.count(p) && std::remove(join(sd_root, p).c_str()) == 0) {
+                out.removed.push_back(p);
+                klog::verbose("homebrew", "install: old file {} removed", p);
+            }
     }
     out.ok = true;
+    klog::info("homebrew", "install: {} v{} done, {} files, {} old ones removed, {} ms", out.record.id, out.record.version,
+               out.record.files.size(), out.removed.size(), (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return out;
 }
 
 void sweep_leftovers(const Book& book, const std::string& sd_root, const std::string& staging, const std::string& package_file)
 {
+    klog::debug("homebrew", "sweep: leftovers of an interrupted install");
     std::remove(package_file.c_str());
     std::string why;
     (void)save_archive::clear_dir(staging, &why);
@@ -262,8 +320,10 @@ void sweep_leftovers(const Book& book, const std::string& sd_root, const std::st
 std::vector<std::string> uninstall(const Record& record, const std::string& sd_root)
 {
     std::vector<std::string> gone;
+    klog::debug("homebrew", "uninstall: {} v{}, {} files", record.id, record.version, record.files.size());
     for (const auto& p : record.files)
         if (std::remove(join(sd_root, p).c_str()) == 0) gone.push_back(p);
+        else klog::verbose("homebrew", "uninstall: {} not removed (errno {})", p, errno);
     // The folders left empty, deepest first, but never above the first level
     // below "/switch" or "/config" (rmdir fails on a folder that holds anything).
     std::set<std::string, std::greater<>> dirs;
@@ -275,6 +335,7 @@ std::vector<std::string> uninstall(const Record& record, const std::string& sd_r
         }
     }
     for (const auto& d : dirs) ::rmdir(join(sd_root, d).c_str());
+    klog::info("homebrew", "uninstall: {} of {} files removed, {} folders tried", gone.size(), record.files.size(), dirs.size());
     return gone;
 }
 

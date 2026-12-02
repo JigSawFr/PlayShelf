@@ -2,10 +2,12 @@
 #include "library/recommend.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <set>
 
 #include "library/seen.hpp"
+#include "util/klog.hpp"
 
 namespace library
 {
@@ -73,6 +75,9 @@ std::vector<Suggestion> recommend(const std::vector<Owned>& owned, const std::ve
                                   const SignalBook& signals, const std::vector<uint64_t>& unwanted, uint32_t today,
                                   size_t max, const EditionBook& editions)
 {
+    const auto t0 = std::chrono::steady_clock::now();
+    klog::debug("insights", "recommend: {} owned, {} candidates, {} unwanted, max {}", owned.size(), candidates.size(),
+                unwanted.size(), max);
     // A game and its editions are one: none suggested when the console has
     // one of them, and among the candidates, the game rather than an edition.
     std::set<uint64_t> owned_games, candidate_ids;
@@ -87,9 +92,15 @@ std::vector<Suggestion> recommend(const std::vector<Owned>& owned, const std::ve
     std::vector<Suggestion> out;
     for (const Candidate& c : candidates) {
         // One the player does not want: never; like one: less.
-        if (std::ranges::contains(unwanted, c.id)) continue;
+        if (std::ranges::contains(unwanted, c.id)) {
+            klog::verbose("insights", "recommend: {:016X} left out, not wanted", c.id);
+            continue;
+        }
         const uint64_t game = editions.game_of(c.id);
-        if (owned_games.contains(game) || (game != c.id && candidate_ids.contains(game))) continue;
+        if (owned_games.contains(game) || (game != c.id && candidate_ids.contains(game))) {
+            klog::verbose("insights", "recommend: {:016X} left out, owned or an edition of a candidate", c.id);
+            continue;
+        }
         double unlike = 0;
         for (uint64_t u : unwanted) unlike = std::max(unlike, similar.between(u, c.id) / 100.0);
         // Like the console's games: each one's likeness, by its weight.
@@ -137,8 +148,17 @@ std::vector<Suggestion> recommend(const std::vector<Owned>& owned, const std::ve
         const double score = parts[0] + parts[1] + parts[2] + parts[3] + parts[4] + FRESH * fresh - UNWANTED * unlike;
         // Nothing of the player's taste and little renown, or more like what
         // they do not want than anything: not worth saying.
-        if (parts[0] + parts[1] + parts[2] + parts[3] <= 0 && quality < 0.3) continue;
-        if (score <= 0) continue;
+        if (parts[0] + parts[1] + parts[2] + parts[3] <= 0 && quality < 0.3) {
+            klog::verbose("insights", "recommend: {:016X} left out, no taste match and quality {:.2f}", c.id, quality);
+            continue;
+        }
+        if (score <= 0) {
+            klog::verbose("insights", "recommend: {:016X} left out, score {:.2f} (unlike {:.2f})", c.id, score, unlike);
+            continue;
+        }
+        klog::verbose("insights",
+                      "recommend: {:016X} score {:.2f} (like {:.2f} series {:.2f} dev {:.2f} genre {:.2f} quality {:.2f} fresh {:.2f})",
+                      c.id, score, parts[0], parts[1], parts[2], parts[3], quality, fresh);
         Suggestion s;
         s.id = c.id;
         s.score = score;
@@ -196,6 +216,12 @@ std::vector<Suggestion> recommend(const std::vector<Owned>& owned, const std::ve
             if (similar.between(out[best].id, out[i].id) >= SIMILAR) kept[i] *= MUCH_LIKE;
         }
     }
+    klog::debug("insights", "recommend: {} scored, {} picked in {} ms", out.size(), row.size(),
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+    if (klog::enabled(session_log::VERBOSE))
+        for (size_t i = 0; i < row.size(); i++)
+            klog::verbose("insights", "recommend: pick #{} {:016X} score {:.2f} reason {}", i + 1, row[i].id, row[i].score,
+                          (int)row[i].reason.kind);
     return row;
 }
 

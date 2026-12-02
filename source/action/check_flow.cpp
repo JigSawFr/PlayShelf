@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <format>
 #include <map>
 #include <memory>
@@ -17,6 +18,7 @@
 #include "library/catalog.hpp"
 #include "library/repair_plan.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 
@@ -42,6 +44,7 @@ std::vector<MetaKey> keys_of(uint64_t game, const std::map<uint64_t, uint32_t>& 
             default: break;
         }
     }
+    klog::debug("check", "{:016X}: {} title(s) of {} installed to check", game, keys.size(), installed.size());
     return keys;
 }
 
@@ -97,14 +100,21 @@ void repair(const std::shared_ptr<const library_flow::Loaded>& data, const std::
     ui::in_background("repair game", [data, name, items = std::move(items), contents = std::move(contents)]() {
         CoreConsole console(CoreStorage_Sd);
         std::string error;
+        klog::info("check", "repair: deleting {} damaged content(s), {} package(s) to queue", contents.size(),
+                   items.size());
         if (!console.ok()) error = console.error();
         else
-            for (const ContentId& id : contents) console.delete_content(id);
+            for (const ContentId& id : contents) {
+                klog::verbose("check", "repair: delete {}", short_id(id));
+                console.delete_content(id);
+            }
         aurore::sync([data, name, items, error]() {
             if (!error.empty()) {
+                klog::error("check", "repair failed: {}", error);
                 ui::error("playshelf/check/action"_i18n, aurore::getStr("playshelf/check/failed", error));
                 return;
             }
+            klog::info("check", "repair queued: {} package(s)", items.size());
             library_flow::install(*data, items, true);
             ui::info(aurore::getStr("playshelf/check/repair_queued", name));
         });
@@ -120,21 +130,29 @@ struct Run
 
 void report(const std::string& name, const Outcome& o, const std::shared_ptr<const library_flow::Loaded>& data, size_t index)
 {
+    klog::debug("check", "report: {} file(s), {} damaged, {} damaged title(s), here {}", o.files, o.damaged.size(),
+                o.titles.size(),
+                o.here);
     if (!o.error.empty()) {
+        klog::error("check", "check failed: {}", o.error);
         ui::error("playshelf/check/action"_i18n, aurore::getStr("playshelf/check/failed", o.error));
         return;
     }
     if (!o.here) {
+        klog::info("check", "game not on the SD card");
         ui::info(aurore::getStr("playshelf/check/not_here", name));
         return;
     }
     if (o.damaged.empty()) {
+        klog::info("check", "game is sound: {} file(s) checked", o.files);
         ui::info(aurore::getStr("playshelf/check/ok", name, o.files));
         return;
     }
+    klog::warn("check", "game is damaged: {} of {} file(s)", o.damaged.size(), o.files);
     std::string lines;
     for (size_t i = 0; i < o.damaged.size() && i < LINES_SHOWN; i++) {
         const ContentVerdict& v = o.damaged[i];
+        klog::debug("check", "damaged: {} ({} byte(s)): {}", short_id(v.id), v.size, state_text(v.state));
         lines += std::format("{}• {} ({} MB): {}", i ? "\n" : "", short_id(v.id), progress_dialog::mb_text(v.size), state_text(v.state));
     }
     if (o.damaged.size() > LINES_SHOWN) lines += aurore::getStr("playshelf/check/more", o.damaged.size() - LINES_SHOWN);
@@ -147,7 +165,10 @@ void report(const std::string& name, const Outcome& o, const std::shared_ptr<con
             contents.insert(contents.end(), t.contents.begin(), t.contents.end());
         }
         const library::RepairPlan plan = library::plan_repair(data->titles[index], data->fetch.catalog.items, damaged);
+        klog::debug("check", "repair plan: {} package(s), {} missing, {} byte(s)", plan.items.size(),
+                    plan.missing.size(), plan.bytes);
         if (plan.missing.empty() && !plan.items.empty()) {
+            klog::info("check", "repair offered");
             ui::confirm(
                 aurore::getStr("playshelf/check/bad_repair", name, o.damaged.size(), o.files, lines, progress_dialog::mb_text(plan.bytes)),
                 "playshelf/check/repair_go"_i18n,
@@ -155,29 +176,39 @@ void report(const std::string& name, const Outcome& o, const std::shared_ptr<con
             return;
         }
     }
+    klog::warn("check", "no repair offered: the library lacks the packages");
     ui::error("playshelf/check/action"_i18n, aurore::getStr("playshelf/check/bad", name, o.damaged.size(), o.files, lines));
 }
 
 void start(uint64_t game, const std::string& name, const std::shared_ptr<const library_flow::Loaded>& data, size_t index)
 {
+    klog::info("check", "check of {:016X} starts", game);
     auto run = std::make_shared<Run>();
     run->dialog = std::make_shared<progress_dialog::Progress>("playshelf/check/heading"_i18n, name, &run->cancel);
     ui::in_background("check game", [run, game, name, data, index]() {
+        const auto t_start = std::chrono::steady_clock::now();
         Outcome outcome;
         CoreConsole console(CoreStorage_Sd);
         if (!console.ok()) {
+            klog::warn("check", "console storage not available: {}", console.error());
             outcome.error = console.error();
         } else if (const auto installed = installed_versions(); !installed) {
+            klog::warn("check", "installed versions not read: {}", installed.error());
             outcome.error = installed.error();
         } else {
             const std::vector<MetaKey> keys = keys_of(game, *installed);
             for (const MetaKey& key : keys) {
-                if (run->cancel) break;
+                if (run->cancel) {
+                    klog::info("check", "cancelled");
+                    break;
+                }
+                klog::debug("check", "verifying title {:016X} version {}", key.id, key.version);
                 const auto verdict = verify_title(
                     console, key,
                     [run](uint64_t done, uint64_t total) {
                         const int pct = total ? (int)(done * 100 / total) : 100;
                         if (pct == run->percent.exchange(pct)) return;   // at most once a percent
+                        klog::verbose("check", "verify {}% ({} / {} byte(s))", pct, done, total);
                         aurore::sync([run, done, total]() {
                             if (run->dialog) run->dialog->show("playshelf/check/heading"_i18n, done, total);
                         });
@@ -185,18 +216,23 @@ void start(uint64_t game, const std::string& name, const std::shared_ptr<const l
                     &run->cancel);
                 if (!verdict) {
                     if (verdict.error() == "cancelled") break;
+                    klog::warn("check", "title {:016X} not verified: {}", key.id, verdict.error());
                     // A title that is not on the SD card (the internal memory's) has no record here.
                     if (key.type == MetaType::Application) outcome.here = false;
                     else outcome.error = verdict.error();
                     continue;
                 }
                 outcome.files += verdict->contents.size();
+                klog::debug("check", "title {:016X}: {} content(s), {} damaged", key.id, verdict->contents.size(),
+                            verdict->damaged().size());
                 if (!verdict->damaged().empty()) outcome.titles.push_back({key, verdict->damaged()});
                 for (const ContentVerdict& v : verdict->contents)
                     if (v.state != ContentState::Ok) outcome.damaged.push_back(v);
             }
             if (keys.empty()) outcome.here = false;
         }
+        klog::debug("check", "check took {} ms",
+                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t_start).count());
         aurore::sync([run, name, outcome, data, index]() {
             const bool cancelled = run->cancel;
             if (run->dialog) run->dialog->close();
@@ -209,6 +245,7 @@ void start(uint64_t game, const std::string& name, const std::shared_ptr<const l
 
 void open(uint64_t game, const std::string& name, std::shared_ptr<const library_flow::Loaded> data, size_t index)
 {
+    klog::debug("check", "check asked for {:016X}", game);
     ui::confirm(
         aurore::getStr("playshelf/check/body", name), "playshelf/check/go"_i18n, [game, name, data, index]() { start(game, name, data, index); },
         []() {});

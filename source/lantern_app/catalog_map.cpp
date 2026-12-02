@@ -3,6 +3,8 @@
 
 #include <map>
 
+#include "util/klog.hpp"
+
 namespace lantern_app
 {
 namespace
@@ -31,9 +33,11 @@ library::Kind kind_of(const std::string& type, uint64_t title_id)
 
 void add_apps(library::Catalog& catalog, AppIndex& index, std::span<const lantern::App> apps, const std::string& origin)
 {
+    const size_t before = catalog.items.size(), skipped_before = (size_t)catalog.skipped;
     for (const lantern::App& app : apps) {
         if (catalog.items.size() >= library::MAX_ITEMS) {
             catalog.truncated = true;
+            klog::warn("library", "catalogue truncated at {} items", library::MAX_ITEMS);
             return;
         }
         library::Item item;
@@ -52,30 +56,42 @@ void add_apps(library::Catalog& catalog, AppIndex& index, std::span<const lanter
         index[std::string(app.id)] = catalog.items.size();
         catalog.items.push_back(std::move(item));
     }
+    klog::debug("library", "apps mapped: {} of {} kept, {} skipped (bad id or url)", catalog.items.size() - before,
+                apps.size(), (size_t)catalog.skipped - skipped_before);
 }
 
 void add_sections(library::Catalog& catalog, const AppIndex& index, std::span<const lantern::Section> sections)
 {
+    size_t unknown = 0;
     for (const lantern::Section& s : sections) {
         library::Section out;
         out.id    = library::display_text(std::string(s.id), 64);
         out.title = library::display_text(std::string(s.title), 128);
         for (const auto& id : s.apps) {
             const auto it = index.find(std::string(id));
-            if (it == index.end()) continue;
+            if (it == index.end()) {
+                unknown++;
+                continue;
+            }
             out.items.push_back(it->second);
             if (catalog.items[it->second].section.empty()) catalog.items[it->second].section = out.id;
         }
+        klog::verbose("library", "section \"{}\": {} apps", out.id, out.items.size());
         catalog.sections.push_back(std::move(out));
     }
+    klog::debug("library", "sections mapped: {} sections, {} app references unknown", sections.size(), unknown);
 }
 
 void add_titles(library::Catalog& catalog, std::vector<ServerTitle>& out, std::span<const lantern::Title> titles,
                 const std::string& origin)
 {
+    size_t bad = 0;
     for (const lantern::Title& t : titles) {
         uint64_t id = 0;
-        if (!hex16(std::string(t.title_id), &id)) continue;
+        if (!hex16(std::string(t.title_id), &id)) {
+            bad++;
+            continue;
+        }
         ServerTitle s;
         s.base = library::base_of(id);
         library::Facts& f = s.facts;
@@ -93,8 +109,10 @@ void add_titles(library::Catalog& catalog, std::vector<ServerTitle>& out, std::s
         if (!icon.empty())
             for (library::Item& item : catalog.items)
                 if (library::base_of(item.title_id) == s.base) item.icon_url = icon;
+        klog::verbose("library", "sheet {:016X}: icon={}", id, !icon.empty());
         out.push_back(std::move(s));
     }
+    klog::debug("library", "sheets mapped: {} of {}, {} with a bad id", titles.size() - bad, titles.size(), bad);
 }
 
 }   // namespace lantern_app

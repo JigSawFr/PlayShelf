@@ -6,6 +6,8 @@
 #include <format>
 #include <map>
 
+#include "util/klog.hpp"
+
 namespace local_backups
 {
 
@@ -67,6 +69,7 @@ std::vector<std::string> expired(const std::vector<std::string>& names, size_t k
         if (list.size() > keep) out.insert(out.end(), list.begin(), list.end() - (long)keep);
     }
     std::sort(out.begin(), out.end());
+    klog::debug("saves", "local backups: {} files, {} users, {} past the {} kept", names.size(), by_user.size(), out.size(), keep);
     return out;
 }
 
@@ -83,6 +86,7 @@ std::vector<Copy> copies(const std::vector<std::string>& names)
         out.push_back(std::move(c));
     }
     std::sort(out.begin(), out.end(), [](const Copy& a, const Copy& b) { return a.name > b.name; });   // newest first
+    klog::debug("saves", "local backups: {} of {} names are ours", out.size(), names.size());
     return out;
 }
 

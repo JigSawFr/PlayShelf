@@ -1,6 +1,8 @@
 // Copyright (C) 2026 JigSawFr.  GPLv3-or-later (see LICENSE).
 #include "activity/loading_activity.hpp"
 
+#include "util/klog.hpp"
+
 using namespace aurore::literals;
 
 LoadingActivity::~LoadingActivity()
@@ -10,6 +12,7 @@ LoadingActivity::~LoadingActivity()
 
 void LoadingActivity::onContentAvailable()
 {
+    klog::debug("ui", "loading screen opened, mode {}", this->mode == Mode::Closing ? "closing" : "starting");
     this->follow_theme();
     this->theme_changed = aurore::Application::getThemeChangedEvent()->subscribe([this](aurore::ThemeVariant) {
         this->follow_theme();
@@ -28,6 +31,7 @@ void LoadingActivity::show(Step step)
     // How far the bar is while the step runs: the first screen showing is the
     // end. Its build (Today's first reading) is the longest part.
     float share = 0.0f;
+    klog::debug("ui", "loading step {}", (int)step);
     switch (step) {
         case Step::Console:
             this->step_text->setText("playshelf/loading/step_console"_i18n);
@@ -47,11 +51,13 @@ void LoadingActivity::show(Step step)
 
 void LoadingActivity::startIntro()
 {
+    klog::debug("ui", "loading intro started");
     this->introStart = aurore::getCPUTimeUsec();
     this->bar->fillOver(1.0f, INTRO_US);
     // The anchor holds the focus while this screen is the top one.
     for (aurore::ControllerButton button : { aurore::BUTTON_A, aurore::BUTTON_B })
         this->anchor->registerAction("", button, [this](aurore::View*) {
+            klog::info("ui", "loading intro skipped");
             this->skipped = true;
             return true;
         }, true);
@@ -70,6 +76,7 @@ void LoadingActivity::follow_theme()
     else
         this->root->setThemeColor("backgroundColor", "aurore/background");
     const NVGcolor bg = aurore::Application::getTheme()["aurore/background"];
+    klog::verbose("ui", "loading screen follows the theme");
     const bool light = 0.2126f * bg.r + 0.7152f * bg.g + 0.0722f * bg.b > 0.5f;
     this->bar->setBrand(!light);
     if (this->light_wordmark == light) return;

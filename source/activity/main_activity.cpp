@@ -30,6 +30,7 @@
 #include "tab/tab_base.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 
@@ -42,6 +43,7 @@ void MainActivity::onContentAvailable()
 {
     // For the desktop smoke test: the start screens lead here.
     aurore::Logger::info("main screen opened");
+    klog::info("ui", "main screen opened, start tab \"{}\", route \"{}\"", config::get().start_tab, app::open_route());
     titledb_flow::start();
     nlib_flow::start();
     popular_flow::start();
@@ -65,10 +67,12 @@ void MainActivity::onContentAvailable()
         const aurore::Time now = aurore::getCPUTimeUsec();
         if (last_press && now - last_press < 2000000) {
             last_press = 0;
+            klog::info("ui", "B pressed twice: quitting");
             aurore::Application::quit();
             return true;
         }
         last_press = now;
+        klog::debug("ui", "B pressed once on the sidebar: asking to confirm quit");
         ui::notify("playshelf/hints/exit_again"_i18n);
         return true;
     });
@@ -77,6 +81,7 @@ void MainActivity::onContentAvailable()
     // footer. A tab with its own Ⓨ shows that one instead (the focused
     // view's wins).
     this->getContentView()->registerAction("playshelf/notices/hint"_i18n, aurore::BUTTON_Y, [](aurore::View*) {
+        klog::info("ui", "Y: opening the notices screen");
         NoticesActivity::open();
         return true;
     });
@@ -84,6 +89,7 @@ void MainActivity::onContentAvailable()
     // The desktop build: the keyboard has no Ⓨ, so the Y key (smoke test). Not in
     // a browser, where the page presses Ⓨ itself for the Y key.
     this->getContentView()->registerAction(aurore::AuroreKeyCombination(aurore::AURORE_KBD_KEY_Y), [](aurore::View*) {
+        klog::info("ui", "Y key: opening the notices screen");
         NoticesActivity::open();
         return true;
     });
@@ -104,12 +110,14 @@ void MainActivity::onContentAvailable()
     // screen's own keys need its room (Aurore, patch 0020).
     aurore::setHintsOptionalOwner(this->getContentView());
     this->getContentView()->registerAction("playshelf/quick/hint"_i18n, aurore::BUTTON_BACK, [](aurore::View*) {
+        klog::info("ui", "-: opening the quick settings");
         ui::quick_settings(TabBase::refresh_shown);
         return true;
     });
 #if !defined(__SWITCH__) && !defined(__EMSCRIPTEN__)
     // The desktop build: the keyboard has no −, so the minus key (smoke test).
     this->getContentView()->registerAction(aurore::AuroreKeyCombination(aurore::AURORE_KBD_KEY_MINUS), [](aurore::View*) {
+        klog::info("ui", "minus key: opening the quick settings");
         ui::quick_settings(TabBase::refresh_shown);
         return true;
     });
@@ -128,6 +136,7 @@ void MainActivity::onContentAvailable()
         }
         if (start > 0 && start < (int)(sizeof(config::START_TABS) / sizeof(config::START_TABS[0]))) position = tabs::of(start);
     }
+    klog::debug("ui", "start tab position {}", position);
     if (position > 0) {
         aurore::sync([this, position]() {
             auto* frame = dynamic_cast<aurore::TabFrame*>(this->getView("main_tabs"));
@@ -150,6 +159,7 @@ void MainActivity::onContentAvailable()
 
 MainActivity::~MainActivity()
 {
+    klog::debug("ui", "main screen closed");
     notices::unlisten(this->notice_listener);
     insights::unlisten(this->insights_listener);
     homebrew_flow::on_change(nullptr);
@@ -159,6 +169,7 @@ MainActivity::~MainActivity()
 void MainActivity::update_notice_hint()
 {
     const int n = notices::action_count() + notices::others_count();
+    klog::verbose("ui", "notice hint: {} notice(s)", n);
     this->getContentView()->updateActionHint(aurore::BUTTON_Y, n > 0 ? aurore::getStr("playshelf/notices/hint_count", n)
                                                                     : "playshelf/notices/hint"_i18n);
     aurore::Application::getGlobalHintsUpdateEvent()->fire();
@@ -167,6 +178,7 @@ void MainActivity::update_notice_hint()
 void MainActivity::update_insights()
 {
     const auto snap = insights::now();
+    klog::debug("ui", "insights changed: to-get {}, homebrew updates {}", snap->to_get_games, homebrew_flow::updates_count());
     insight_notices::publish(*snap);
     this->update_home_badge();
 }
@@ -186,6 +198,7 @@ void MainActivity::open_tab(int position, const std::string& row)
 {
     auto* frame = dynamic_cast<aurore::TabFrame*>(this->getView("main_tabs"));
     if (!frame) return;
+    klog::info("ui", "opening tab {} row \"{}\"", position, row);
     aurore::sync([frame, position, row]() {
         frame->focusTab(position);   // replaces the tab content
         const auto& children = frame->getChildren();
@@ -210,5 +223,6 @@ void MainActivity::update_title()
 // it meanwhile.
 void MainActivity::onResume()
 {
+    klog::debug("ui", "main screen resumed");
     ui::keep_focus(this);
 }

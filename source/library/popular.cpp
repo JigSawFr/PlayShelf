@@ -3,9 +3,12 @@
 #include "library/atlas.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 
 #include <aurore/extern/nlohmann/json.hpp>
+
+#include "util/klog.hpp"
 
 namespace library
 {
@@ -39,11 +42,17 @@ bool PopularBook::from_json(const std::string& text)
 {
     this->games.clear();
     this->day.clear();
+    const auto           t0 = std::chrono::steady_clock::now();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object())
+    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object()) {
+        klog::warn("insights", "popular: unreadable or of another schema ({} bytes)", text.size());
         return false;
+    }
     const auto generated = root.find("generated");
-    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) return false;
+    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) {
+        klog::warn("insights", "popular: no valid generation day");
+        return false;
+    }
     for (const auto& [key, value] : root["games"].items()) {
         if (this->games.size() >= MAX_GAMES) break;
         const uint64_t id = id_of(key);
@@ -57,6 +66,8 @@ bool PopularBook::from_json(const std::string& text)
         if (r.score > 0) this->games[id] = r;
     }
     this->day = generated->get<std::string>();
+    klog::debug("insights", "popular read ({}): {} games, {} bytes in {} ms", this->day, this->games.size(), text.size(),
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 

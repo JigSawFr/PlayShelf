@@ -46,4 +46,15 @@ Un jeu connu seulement par son nom de fichier prend son nom et son icône dans l
 
 Un plantage est enregistré dans un fichier de plantage, que le démarrage suivant signale et propose d'envoyer.
 
+## Le journal
+
+*Préférences › Journaux* règle ce que PlayShelf note pendant qu'il tourne, dans un fichier par démarrage sous `logs/sessions/` sur la carte SD :
+
+- **Niveau du journal** : *Erreur*, *Avertissement* et *Info* (par défaut) sont toujours proposés. *Débogage* (les étapes, avec leurs durées et leurs codes) et *Détaillé* (chaque échange et chaque valeur) apparaissent quand le mode développeur est actif ; l'éteindre ramène le niveau à *Info*. Un signalement de bug en Débogage se lit bien mieux.
+- **Taille d'un fichier du journal** (de 256 Ko à 2 Mo) et **Anciennes parties gardées** (1 à 10) : un fichier qui atteint sa taille est fermé et un nouveau commence, les plus anciens au-delà du nombre gardé sont supprimés.
+- **Rapports conservés**, **Supprimer les rapports après** et **Place pour les rapports** : combien de rapports de diagnostic et de fichiers de plantage restent, par nombre, âge et taille.
+- **Ouvrir le journal** montre les lignes de ce démarrage comme un terminal : l'heure, une lettre pour le niveau, le module, le texte, le plus récent en bas. **Y** choisit le niveau affiché, **X** le module, **R** relit le fichier.
+
+Le journal ne contient jamais de mot de passe, de jeton ni de requête d'un lien.
+
 Retour au [README](../../README.md).

@@ -81,7 +81,7 @@ void reopen(const std::vector<std::string>& sources)
     std::vector<titledb::State> states;
     for (const auto& s : db->sources()) {
         states.push_back(s.state);
-        klog::verbose("titledb", "source {}: state {}, titles {}, icons {}", states.size(), (int)s.state,
+        klog::verbose("titledb", "source {}: {}, titles {}, icons {}", states.size(), "state",
                       s.titles ? "open" : "none", s.icons ? "open" : "none");
     }
     {

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -12,6 +13,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <zlib.h>
+
+#include "util/klog.hpp"
 
 namespace save_archive
 {
@@ -24,6 +27,8 @@ constexpr uint16_t FLAG_DESCRIPTOR = 0x0008, FLAG_UTF8 = 0x0800;
 bool fail(std::string* why, const std::string& text)
 {
     if (why) *why = text;
+    if (text == "stopped") klog::debug("saves", "archive: stopped by the caller");
+    else klog::warn("saves", "archive: {}", text);
     return false;
 }
 
@@ -246,8 +251,11 @@ bool make_dirs(const std::string& path)
 
 bool zip_dir(const std::string& dir, const std::string& zip_path, const Progress& progress, std::string* why)
 {
+    const auto t0 = std::chrono::steady_clock::now();
+    klog::info("saves", "zip: packing a save folder");
     std::vector<Found> found;
     if (!walk(dir, "", &found, why)) return false;
+    klog::debug("saves", "zip: {} entries found in {} ms", found.size(), (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     File out(create(zip_path));
     if (!out) return fail(why, "cannot create " + zip_path);
     std::vector<Written> written;
@@ -267,12 +275,14 @@ bool zip_dir(const std::string& dir, const std::string& zip_path, const Progress
         } else {
             if (progress) progress(done, files, f.rel);
             if (!add_file(out.get(), f, &w, &at, &total, why)) return false;
+            klog::verbose("saves", "zip: {} {} bytes -> {} packed", f.rel, w.size, w.packed);
             done++;
         }
         written.push_back(w);
     }
     // An empty save: the mark, so the archive is no empty zip.
     if (found.empty()) {
+        klog::debug("saves", "zip: empty save, the mark is written");
         Written w;
         w.name = EMPTY_MARK;
         w.offset = at;
@@ -312,12 +322,17 @@ bool zip_dir(const std::string& dir, const std::string& zip_path, const Progress
     if (!write_all(out.get(), cd) || !write_all(out.get(), end)) return fail(why, "cannot write the archive");
     if (std::fclose(out.release()) != 0) return fail(why, "cannot write the archive");
     if (progress) progress(files, files, "");
+    klog::info("saves", "zip: done, {} files, {} bytes read, {} bytes archive in {} ms", files, total, at + cd.size() + end.size(),
+               (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
 bool safe_name(const std::string& name)
 {
-    if (name.empty() || name.size() > MAX_NAME || name[0] == '/') return false;
+    if (name.empty() || name.size() > MAX_NAME || name[0] == '/') {
+        klog::verbose("saves", "name refused: empty, too long or absolute");
+        return false;
+    }
     size_t start = 0;
     const size_t end = name.back() == '/' ? name.size() - 1 : name.size();
     if (end == 0) return false;
@@ -336,6 +351,7 @@ bool safe_name(const std::string& name)
 
 bool read_entries(const std::string& zip_path, std::vector<Entry>* out, std::string* why)
 {
+    const auto t0 = std::chrono::steady_clock::now();
     out->clear();
     File f(std::fopen(zip_path.c_str(), "rb"));
     if (!f) return fail(why, "cannot read " + zip_path);
@@ -386,14 +402,18 @@ bool read_entries(const std::string& zip_path, std::vector<Entry>* out, std::str
         if (en.offset + 30 > cd_offset || en.offset + 30 + en.packed > cd_offset) return fail(why, "the archive is damaged");
         total += en.size;
         if (total > MAX_TOTAL) return fail(why, "the archive is too large");
+        klog::verbose("saves", "entry {}: {} bytes ({} packed), method {}", en.name, en.size, en.packed, en.method);
         out->push_back(std::move(en));
     }
+    klog::debug("saves", "zip read: {} entries, {} bytes unpacked, {} ms", out->size(), total, (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
 bool unzip_to(const std::string& zip_path, const std::string& dir, const std::function<bool(const std::string&)>& after_file,
               const Progress& progress, std::string* why)
 {
+    const auto t0 = std::chrono::steady_clock::now();
+    klog::info("saves", "unzip: starting");
     std::vector<Entry> entries;
     if (!read_entries(zip_path, &entries, why)) return false;
     File in(std::fopen(zip_path.c_str(), "rb"));
@@ -417,7 +437,10 @@ bool unzip_to(const std::string& zip_path, const std::string& dir, const std::fu
             return fail(why, "the archive is damaged");
         const long data = (long)en.offset + 30 + get16(lh + 26) + get16(lh + 28);
         if (std::fseek(in.get(), data, SEEK_SET) != 0) return fail(why, "the archive is damaged");
-        if (en.name == EMPTY_MARK) continue;
+        if (en.name == EMPTY_MARK) {
+            klog::debug("saves", "unzip: empty-save mark, nothing to write");
+            continue;
+        }
         const size_t slash = path.find_last_of('/');
         if (slash != std::string::npos && slash + 1 > root.size() && !make_dirs(path.substr(0, slash)))
             return fail(why, "cannot make the folder of " + en.name);
@@ -463,14 +486,17 @@ bool unzip_to(const std::string& zip_path, const std::string& dir, const std::fu
         }
         if (written != en.size || (uint32_t)crc != en.crc) return fail(why, "the archive is damaged: " + en.name);
         if (std::fclose(out.release()) != 0) return fail(why, "cannot write " + en.name);
+        klog::verbose("saves", "unzip: {} written, {} bytes", en.name, written);
         if (after_file && !after_file(en.name)) return fail(why, "stopped");
     }
     if (progress) progress(files, files, "");
+    klog::info("saves", "unzip: done, {} files in {} ms", files, (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
 bool clear_dir(const std::string& dir, std::string* why)
 {
+    klog::debug("saves", "clear folder");
     DIR* d = ::opendir(dir.c_str());
     if (!d) return fail(why, "cannot read " + dir);
     std::vector<std::string> names;
@@ -489,6 +515,7 @@ bool clear_dir(const std::string& dir, std::string* why)
         } else if (std::remove(path.c_str()) != 0) {
             return fail(why, "cannot delete " + path);
         }
+        klog::verbose("saves", "cleared {}", n);
     }
     return true;
 }

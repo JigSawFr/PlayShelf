@@ -5,6 +5,7 @@
 #include <aurore/extern/nlohmann/json.hpp>
 
 #include "library/signals.hpp"
+#include "util/klog.hpp"
 #include "util/sha256.hpp"
 
 namespace library
@@ -37,16 +38,29 @@ bool InsightsIndex::from_json(const std::string& text)
 {
     this->files.clear();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("files") || !root["files"].is_object()) return false;
+    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("files") || !root["files"].is_object()) {
+        klog::warn("insights", "index: not an index of schema {} ({} bytes)", ATLAS_SCHEMA, text.size());
+        return false;
+    }
+    size_t skipped = 0;
     for (const auto& [name, value] : root["files"].items()) {
         if (this->files.size() >= MAX_FILES) break;
-        if (!is_name(name) || !value.is_object()) continue;
+        if (!is_name(name) || !value.is_object()) {
+            skipped++;
+            continue;
+        }
         const auto generated = value.find("generated"), bytes = value.find("bytes"), sha = value.find("sha256");
-        if (generated == value.end() || !generated->is_string() || !is_day(generated->get<std::string>())) continue;
-        if (bytes == value.end() || !bytes->is_number_unsigned() || bytes->get<uint64_t>() > MAX_BYTES) continue;
-        if (sha == value.end() || !sha->is_string() || !is_hash(sha->get<std::string>())) continue;
+        if (generated == value.end() || !generated->is_string() || !is_day(generated->get<std::string>()) ||
+            bytes == value.end() || !bytes->is_number_unsigned() || bytes->get<uint64_t>() > MAX_BYTES ||
+            sha == value.end() || !sha->is_string() || !is_hash(sha->get<std::string>())) {
+            skipped++;
+            klog::verbose("insights", "index: entry {} skipped (bad date, size or hash)", name);
+            continue;
+        }
         this->files[name] = { generated->get<std::string>(), bytes->get<uint64_t>(), sha->get<std::string>() };
+        klog::verbose("insights", "index: {} {} bytes, generated {}", name, bytes->get<uint64_t>(), generated->get<std::string>());
     }
+    klog::debug("insights", "index: {} files listed, {} skipped", this->files.size(), skipped);
     return true;
 }
 
@@ -66,8 +80,14 @@ std::string short_hash(const std::string& bytes)
 bool must_fetch(const InsightsIndex* index, const std::string& name, const std::string& cached)
 {
     const IndexEntry* entry = index ? index->find(name) : nullptr;
-    if (!entry || cached.empty()) return true;
-    return cached.size() != entry->bytes || short_hash(cached) != entry->sha256;
+    if (!entry || cached.empty()) {
+        klog::verbose("insights", "fetch {}: yes ({})", name, !entry ? "not in the index" : "nothing cached");
+        return true;
+    }
+    const bool fetch = cached.size() != entry->bytes || short_hash(cached) != entry->sha256;
+    klog::verbose("insights", "fetch {}: {} (cached {} bytes, index {} bytes)", name, fetch ? "yes, cache stale" : "no, cache fresh",
+                  cached.size(), entry->bytes);
+    return fetch;
 }
 
 }   // namespace library

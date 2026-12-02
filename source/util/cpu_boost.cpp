@@ -4,6 +4,7 @@
 #include <mutex>
 
 #include "core/boost.h"
+#include "util/klog.hpp"
 
 namespace cpu_boost
 {
@@ -16,20 +17,34 @@ int        s_count = 0;
 void acquire()
 {
     std::lock_guard<std::mutex> lock(s_mutex);
-    if (s_count++ == 0) core_cpu_boost(true);
+    if (s_count++ == 0) {
+        core_cpu_boost(true);
+        klog::debug("boost", "cpu boost on (1 holder)");
+    } else {
+        klog::verbose("boost", "cpu boost held by {}", s_count);
+    }
 }
 
 void release()
 {
     std::lock_guard<std::mutex> lock(s_mutex);
-    if (s_count == 0) return;   // more releases than acquires: ignored
-    if (--s_count == 0) core_cpu_boost(false);
+    if (s_count == 0) {   // more releases than acquires: ignored
+        klog::warn("boost", "release without a holder, ignored");
+        return;
+    }
+    if (--s_count == 0) {
+        core_cpu_boost(false);
+        klog::debug("boost", "cpu boost off (no holder left)");
+    } else {
+        klog::verbose("boost", "cpu boost still held by {}", s_count);
+    }
 }
 
 void release_all()
 {
     std::lock_guard<std::mutex> lock(s_mutex);
     if (s_count == 0) return;
+    klog::debug("boost", "cpu boost off, {} holders dropped", s_count);
     s_count = 0;
     core_cpu_boost(false);
 }

@@ -3,10 +3,12 @@
 #include "install/compress_title.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <sstream>
 
 #include "install/recompress_meta.hpp"
+#include "util/klog.hpp"
 #include "util/sha256.hpp"
 
 namespace install
@@ -14,8 +16,23 @@ namespace install
 
 namespace
 {
+// A rejection, said once where it is made.
+std::unexpected<std::string> bad(std::string why)
+{
+    if (why == "cancelled" || why == "declined")
+        klog::info("compress", "compression stopped: {}", why);
+    else
+        klog::warn("compress", "compression refused: {}", why);
+    return fail(std::move(why));
+}
+
 constexpr uint64_t MAX_META_NCA = 4u << 20;
 constexpr size_t   PIECE = 1u << 20;
+
+long long took_ms(std::chrono::steady_clock::time_point since)
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - since).count();
+}
 
 std::string hex_of(std::span<const uint8_t> b)
 {
@@ -76,12 +93,20 @@ bool in_olds(const CompressJournal& j, const ContentId& id)
 // What this run made and nothing uses: deleted.
 void delete_ours(Console& c, const CompressJournal& j)
 {
+    klog::debug("compress", "removing what this run made: {} placeholders, {} contents", j.placeholders.size(),
+                j.contents.size());
     const auto current = c.get_meta(j.result_key());
     for (const ContentId& p : j.placeholders)
         if (c.has_placeholder(p)) c.delete_placeholder(p);
     for (const ContentId& id : j.contents) {
-        if (current && in_record(*current, id)) continue;
-        if (in_olds(j, id)) continue;
+        if (current && in_record(*current, id)) {
+            klog::verbose("compress", "content {} is in the current record, kept", content_id_hex(id));
+            continue;
+        }
+        if (in_olds(j, id)) {
+            klog::verbose("compress", "content {} belongs to the old records, kept", content_id_hex(id));
+            continue;
+        }
         if (c.has_content(id)) c.delete_content(id);
     }
 }
@@ -143,6 +168,7 @@ Done set_app_record(Console& c, uint64_t app, const std::vector<MetaKey>& want, 
 {
     const Done d = c.replace_application_record(app, want);
     if (d) return d;
+    klog::warn("compress", "application record of {:016X} not replaced: {}; putting the fallback back", app, d.error());
     if (const Done back = c.replace_application_record(app, fallback); !back)
         return fail(d.error() + " (and the record could not be put back: " + back.error() + ")");
     return d;
@@ -150,12 +176,13 @@ Done set_app_record(Console& c, uint64_t app, const std::vector<MetaKey>& want, 
 
 Done restore(Console& c, const CompressJournal& j)
 {
+    klog::info("compress", "restoring the original records of {:016X}", j.key.id);
     // The old records back, only if what they list is still there.
     for (const auto& o : olds_of(j)) {
         const auto infos = record_contents(*o.second);
-        if (!infos) return fail("an original record cannot be read");
+        if (!infos) return bad("an original record cannot be read");
         for (const ContentInfo& i : *infos)
-            if (!c.has_content(i.id)) return fail("the original contents are gone: the old records cannot be put back");
+            if (!c.has_content(i.id)) return bad("the original contents are gone: the old records cannot be put back");
     }
     for (const auto& o : olds_of(j))
         if (auto d = c.set_meta(o.first, *o.second); !d) return d;
@@ -163,11 +190,12 @@ Done restore(Console& c, const CompressJournal& j)
         if (auto d = c.remove_meta(j.result_key()); !d) return d;
     }
     if (auto d = c.commit_meta(); !d) return d;
-    if (!is_as_before(c, j)) return fail("the original records did not come back");
+    if (!is_as_before(c, j)) return bad("the original records did not come back");
+    klog::debug("compress", "original records back in place");
     // A merged title: ns lists the game and its update again.
     if (j.new_key && j.patch_key) {
         const std::vector<MetaKey> olds = {j.key, *j.patch_key};
-        if (auto d = set_app_record(c, j.key.id, olds, olds); !d) return fail("the application record could not be put back: " + d.error());
+        if (auto d = set_app_record(c, j.key.id, olds, olds); !d) return bad("the application record could not be put back: " + d.error());
         c.application_changed(j.key.id, 0);   // what the console kept of the merged record goes
     }
     return {};
@@ -175,35 +203,39 @@ Done restore(Console& c, const CompressJournal& j)
 
 Done do_revert(Console& c, JournalStore& store, const CompressJournal& j)
 {
+    klog::info("compress", "reverting the compression of {:016X}", j.key.id);
     if (is_as_before(c, j)) {
+        klog::debug("compress", "revert: the title is already as before");
         delete_ours(c, j);
         store.clear();
         return {};
     }
     const auto cur = c.get_meta(j.result_key());
-    if (!cur || j.new_record.empty() || *cur != j.new_record) return fail("the title changed since: left as it is");
+    if (!cur || j.new_record.empty() || *cur != j.new_record) return bad("the title changed since: left as it is");
     if (auto d = restore(c, j); !d) return d;
     delete_ours(c, j);
     store.clear();
+    klog::info("compress", "compression of {:016X} reverted", j.key.id);
     return {};
 }
 
 Done do_keep(Console& c, JournalStore& store, const CompressJournal& j)
 {
+    klog::info("compress", "keeping the compressed title {:016X}", j.key.id);
     const auto cur = c.get_meta(j.result_key());
-    if (!cur || j.new_record.empty() || *cur != j.new_record) return fail("the title is not the compressed one: nothing to keep");
+    if (!cur || j.new_record.empty() || *cur != j.new_record) return bad("the title is not the compressed one: nothing to keep");
     for (const ContentId& id : j.contents)
-        if (!c.has_content(id)) return fail("the new contents are missing: the old ones are kept");
+        if (!c.has_content(id)) return bad("the new contents are missing: the old ones are kept");
     // A merged title is known to ns under its new key (said again: a restart may have come between the swap and the push).
     if (j.new_key) {
         const std::vector<MetaKey> now = {*j.new_key};
-        if (auto d = set_app_record(c, j.key.id, now, now); !d) return fail("the application record could not be updated: " + d.error());
+        if (auto d = set_app_record(c, j.key.id, now, now); !d) return bad("the application record could not be updated: " + d.error());
     }
     // From here the old contents go: a restart finishes this rather than offering to go back.
     if (j.phase != CompressJournal::Phase::Keeping) {
         CompressJournal k = j;
         k.phase = CompressJournal::Phase::Keeping;
-        if (!store.save(k.text())) return fail("the journal could not be kept: nothing was deleted");
+        if (!store.save(k.text())) return bad("the journal could not be kept: nothing was deleted");
     }
     std::vector<ContentId> old_ids = {j.old_program, j.old_meta};
     if (j.patch_key) {
@@ -213,6 +245,7 @@ Done do_keep(Console& c, JournalStore& store, const CompressJournal& j)
     for (const ContentId& id : old_ids)
         if (!in_record(*cur, id) && c.has_content(id)) c.delete_content(id);
     store.clear();
+    klog::info("compress", "compressed title {:016X} kept, the old contents deleted", j.key.id);
     return {};
 }
 
@@ -378,16 +411,20 @@ Done TitleCompressor::prepare()
 {
     Impl& m = *impl;
     Console& c = m.console;
-    if (m.options.update_installed && !m.options.merge_update) return fail("an update is installed: it would not install over the compressed game");
-    if (m.key.type != MetaType::Application) return fail("only a base game is compressed");
+    const auto started = std::chrono::steady_clock::now();
+    klog::info("compress", "measuring the compression of {:016X} v{} (merge update: {}, block {}, {} threads)",
+               m.key.id, m.key.version, m.options.merge_update.has_value(), m.options.block_size, m.options.threads);
+    if (m.options.update_installed && !m.options.merge_update) return bad("an update is installed: it would not install over the compressed game");
+    if (m.key.type != MetaType::Application) return bad("only a base game is compressed");
     m.merging = m.options.merge_update.has_value();
-    if (c.system_version() < m.options.min_system_version) return fail("the firmware is older than 12.0.0: it does not read compressed games");
+    if (c.system_version() < m.options.min_system_version) return bad("the firmware is older than 12.0.0: it does not read compressed games");
 
     const auto rec = c.get_meta(m.key);
-    if (!rec) return fail("the title is not installed here");
+    if (!rec) return bad("the title is not installed here");
     m.record = *rec;
     const auto infos = record_contents(m.record);
     if (!infos) return fail(infos.error());
+    klog::debug("compress", "record read: {} bytes, {} contents", m.record.size(), infos->size());
     int programs = 0, metas = 0;
     for (const ContentInfo& i : *infos) {
         if (i.type == ContentType::Program) {
@@ -398,31 +435,33 @@ Done TitleCompressor::prepare()
             metas++;
         }
     }
-    if (programs != 1 || metas != 1) return fail("a title with other than one program and one content meta");
+    if (programs != 1 || metas != 1) return bad("a title with other than one program and one content meta");
 
     // Its content meta, read back from the .cnmt.nca it was installed from.
     const auto meta_size = c.content_size(m.meta.id);
-    if (!meta_size || *meta_size > MAX_META_NCA || *meta_size != m.meta.size) return fail("the content meta NCA is not what the record says");
+    if (!meta_size || *meta_size > MAX_META_NCA || *meta_size != m.meta.size) return bad("the content meta NCA is not what the record says");
     m.meta_nca.resize((size_t)*meta_size);
-    if (auto d = c.read_content(m.meta.id, 0, m.meta_nca); !d) return fail("the content meta NCA could not be read: " + d.error());
+    if (auto d = c.read_content(m.meta.id, 0, m.meta_nca); !d) return bad("the content meta NCA could not be read: " + d.error());
     const auto cnmt = nca_read_cnmt(m.meta_nca, m.keys);
-    if (!cnmt) return fail("the content meta: " + cnmt.error());
+    if (!cnmt) return bad("the content meta: " + cnmt.error());
     m.cnmt = *cnmt;
     const auto parsed = cnmt_parse(m.cnmt);
-    if (!parsed) return fail("the content meta: " + parsed.error());
+    if (!parsed) return bad("the content meta: " + parsed.error());
     bool listed = false;
     for (const ContentInfo& i : parsed->contents) listed = listed || (i.id == m.program.id && i.type == ContentType::Program);
-    if (!listed) return fail("the program is not in the title's content meta");
+    if (!listed) return bad("the program is not in the title's content meta");
     m.base_parsed = *parsed;
+    klog::debug("compress", "base content meta: {} contents, program {} ({} bytes)", parsed->contents.size(),
+                content_id_hex(m.program.id), m.program.size);
 
     // The update to merge: its record, its content meta, its program.
     uint64_t patch_program_size = 0;
     if (m.merging) {
         m.patch_key = *m.options.merge_update;
         if (m.patch_key.type != MetaType::Patch || (m.patch_key.id & ~0x1fffull) != (m.key.id & ~0x1fffull) || m.patch_key.id == m.key.id)
-            return fail("not this game's update");
+            return bad("not this game's update");
         const auto prec = c.get_meta(m.patch_key);
-        if (!prec) return fail("the update is not installed here");
+        if (!prec) return bad("the update is not installed here");
         m.patch_record = *prec;
         const auto pinfos = record_contents(m.patch_record);
         if (!pinfos) return fail(pinfos.error());
@@ -436,30 +475,33 @@ Done TitleCompressor::prepare()
                 pmetas++;
             }
         }
-        if (pprograms != 1 || pmetas != 1) return fail("an update with other than one program and one content meta");
+        if (pprograms != 1 || pmetas != 1) return bad("an update with other than one program and one content meta");
         const auto psize = c.content_size(m.patch_meta.id);
-        if (!psize || *psize > MAX_META_NCA || *psize != m.patch_meta.size) return fail("the update's content meta NCA is not what its record says");
+        if (!psize || *psize > MAX_META_NCA || *psize != m.patch_meta.size) return bad("the update's content meta NCA is not what its record says");
         std::vector<uint8_t> pnca((size_t)*psize);
-        if (auto d = c.read_content(m.patch_meta.id, 0, pnca); !d) return fail("the update's content meta NCA could not be read: " + d.error());
+        if (auto d = c.read_content(m.patch_meta.id, 0, pnca); !d) return bad("the update's content meta NCA could not be read: " + d.error());
         const auto pcnmt = nca_read_cnmt(pnca, m.keys);
-        if (!pcnmt) return fail("the update's content meta: " + pcnmt.error());
+        if (!pcnmt) return bad("the update's content meta: " + pcnmt.error());
         m.patch_cnmt = *pcnmt;
         const auto pparsed = cnmt_parse(m.patch_cnmt);
-        if (!pparsed || pparsed->type != MetaType::Patch) return fail("the update's content meta is not a patch's");
+        if (!pparsed || pparsed->type != MetaType::Patch) return bad("the update's content meta is not a patch's");
         m.patch_parsed = *pparsed;
+        klog::debug("compress", "update {:016X} v{} to merge: program {} ({} bytes)", m.patch_key.id,
+                    m.patch_key.version, content_id_hex(m.patch_program.id), m.patch_program.size);
         bool plisted = false;
         for (const ContentInfo& i : pparsed->contents) plisted = plisted || (i.id == m.patch_program.id && i.type == ContentType::Program);
-        if (!plisted) return fail("the update's program is not in its content meta");
-        if (m.patch_key.version != pparsed->version) return fail("the update's record and content meta disagree on its version");
+        if (!plisted) return bad("the update's program is not in its content meta");
+        if (m.patch_key.version != pparsed->version) return bad("the update's record and content meta disagree on its version");
         const auto pps = c.content_size(m.patch_program.id);
-        if (!pps || *pps != m.patch_program.size) return fail("the update's program NCA is not what its record says");
+        if (!pps || *pps != m.patch_program.size) return bad("the update's program NCA is not what its record says");
         patch_program_size = *pps;
     }
 
     // The program, made over once to see what it comes to.
     const auto prog_size = c.content_size(m.program.id);
-    if (!prog_size || *prog_size != m.program.size) return fail("the program NCA is not what the record says");
+    if (!prog_size || *prog_size != m.program.size) return bad("the program NCA is not what the record says");
     const ContentId prog_id = m.program.id;
+    klog::debug("compress", "program is {} bytes{}", *prog_size, m.merging ? ", with an update to merge" : "");
     auto            game = std::make_shared<Cached>(Cached{c, prog_id, {}, ~0ull, *prog_size});
     m.rc = std::make_unique<ProgramRecompressor>(
         [game](uint64_t off, std::span<uint8_t> out) { return game->read(off, out); }, *prog_size, m.keys, m.compress, m.decompress,
@@ -469,7 +511,7 @@ Done TitleCompressor::prepare()
         auto upd = std::make_shared<Cached>(Cached{c, m.patch_program.id, {}, ~0ull, patch_program_size});
         m.rc->with_update([upd](uint64_t off, std::span<uint8_t> out) { return upd->read(off, out); }, patch_program_size);
     }
-    if (auto d = m.rc->inspect(); !d) return fail("this title cannot be compressed: " + d.error());
+    if (auto d = m.rc->inspect(); !d) return bad("this title cannot be compressed: " + d.error());
     // The RomFS to make the program from, against its own integrity tree: a damaged game, or an update read wrong, stops here.
     if (const Done src = m.rc->check_source([&](uint64_t d, uint64_t t) { m.progress(CompressStage::Measuring, d, t * 2); }, m.cb.cancel); !src)
         return fail(m.cancelled() ? "cancelled" : src.error());
@@ -484,11 +526,12 @@ Done TitleCompressor::prepare()
         },
         [&](uint64_t d, uint64_t t) { m.progress(CompressStage::Measuring, t + d, t * 2); }, m.cb.cancel);
     if (!measured) return fail(m.cancelled() ? "cancelled" : measured.error());
+    klog::debug("compress", "measuring pass done in {} ms", took_ms(started));
     m.header = m.rc->new_header();
     m.new_size = m.rc->new_size();
     m.body_size = counted;
     m.body_digest = body.digest();
-    if (m.new_size != NCA_FULL_HEADER + counted) return fail("the measured size is not the size made");
+    if (m.new_size != NCA_FULL_HEADER + counted) return bad("the measured size is not the size made");
 
     rep = {};
     rep.program_before = *prog_size + patch_program_size;   // what keeping the result frees
@@ -496,11 +539,14 @@ Done TitleCompressor::prepare()
     rep.free_space = c.free_space();
     rep.needed = m.new_size + m.meta.size + m.options.free_margin;
     m.rep_needed = rep.needed;
-    if (rep.free_space < rep.needed) return fail("not enough free space for the new copy beside the old one");
+    klog::info("compress", "measured: program {} -> {} bytes ({}% saved), {} free, {} needed", rep.program_before,
+               rep.program_after, rep.saving_percent(), rep.free_space, rep.needed);
+    if (rep.free_space < rep.needed) return bad("not enough free space for the new copy beside the old one");
     if (rep.saving_percent() < m.options.min_saving_percent)
-        return fail("the gain is too small to be worth giving up the official updates");
-    if (m.cb.confirm && !m.cb.confirm(rep)) return fail("declined");
+        return bad("the gain is too small to be worth giving up the official updates");
+    if (m.cb.confirm && !m.cb.confirm(rep)) return bad("declined");
     m.prepared = true;
+    klog::debug("compress", "prepared in {} ms", took_ms(started));
     return {};
 }
 
@@ -510,7 +556,8 @@ static Done make_content_folder(Console& c, CompressJournal& j, JournalStore& st
 {
     if (c.has_placeholder(id)) c.delete_placeholder(id);
     j.placeholders.push_back(id);   // so a crash between the two calls leaves nothing behind
-    if (!store.save(j.text())) return fail("the journal could not be kept");
+    klog::verbose("compress", "making the folder of content {}", content_id_hex(id));
+    if (!store.save(j.text())) return bad("the journal could not be kept");
     if (auto d = c.create_placeholder(id, 0); !d) return d;
     c.delete_placeholder(id);
     return {};
@@ -519,17 +566,18 @@ static Done make_content_folder(Console& c, CompressJournal& j, JournalStore& st
 Done TitleCompressor::Impl::write_new(const ContentId& placeholder, std::span<const uint8_t> bytes, ContentId* id_out)
 {
     const ContentId id = content_id_of(sha(bytes));
-    if (console.has_content(id)) return fail("a content with the id the new one would take is already there");
+    klog::debug("compress", "writing a new content {} ({} bytes)", content_id_hex(id), bytes.size());
+    if (console.has_content(id)) return bad("a content with the id the new one would take is already there");
     if (console.has_placeholder(placeholder)) console.delete_placeholder(placeholder);   // a leftover of this module's own
     if (auto d = console.create_placeholder(placeholder, bytes.size()); !d) return d;
     j->placeholders.push_back(placeholder);
-    if (!store.save(j->text())) return fail("the journal could not be kept");
+    if (!store.save(j->text())) return bad("the journal could not be kept");
     for (uint64_t at = 0; at < bytes.size(); at += PIECE) {
         const size_t n = (size_t)std::min<uint64_t>(PIECE, bytes.size() - at);
         if (auto d = console.write_placeholder(placeholder, at, bytes.data() + at, n); !d) return d;
     }
     j->contents.push_back(id);
-    if (!store.save(j->text())) return fail("the journal could not be kept");
+    if (!store.save(j->text())) return bad("the journal could not be kept");
     if (auto d = make_content_folder(console, *j, store, id); !d) return d;
     if (auto d = console.register_placeholder_as(placeholder, id); !d) return d;
     *id_out = id;
@@ -538,18 +586,21 @@ Done TitleCompressor::Impl::write_new(const ContentId& placeholder, std::span<co
 
 Done TitleCompressor::run()
 {
-    Impl&    m = *impl;
-    Console& c = m.console;
-    if (!m.prepared) return fail("prepare() first");
-    if (m.j) return fail("already run");
+    Impl&      m = *impl;
+    Console&   c = m.console;
+    const auto started = std::chrono::steady_clock::now();
+    klog::info("compress", "compressing {:016X} v{}: {} bytes expected for the program", m.key.id, m.key.version,
+               m.new_size);
+    if (!m.prepared) return bad("prepare() first");
+    if (m.j) return bad("already run");
 
     // Nothing changed since prepare() looked.
-    if (const auto now_record = c.get_meta(m.key); !now_record || *now_record != m.record) return fail("the title changed since it was measured");
+    if (const auto now_record = c.get_meta(m.key); !now_record || *now_record != m.record) return bad("the title changed since it was measured");
     if (m.merging) {
         const auto now_patch = c.get_meta(m.patch_key);
-        if (!now_patch || *now_patch != m.patch_record) return fail("the update changed since it was measured");
+        if (!now_patch || *now_patch != m.patch_record) return bad("the update changed since it was measured");
     }
-    if (c.free_space() < m.rep_needed) return fail("not enough free space for the new copy beside the old one");
+    if (c.free_space() < m.rep_needed) return bad("not enough free space for the new copy beside the old one");
 
     // The journal first: with it, whatever happens next can be undone.
     m.j.emplace();
@@ -568,9 +619,13 @@ Done TitleCompressor::run()
     }
     if (!m.store.save(j.text())) {
         m.j.reset();
-        return fail("the journal could not be kept: nothing was written");
+        return bad("the journal could not be kept: nothing was written");
     }
     auto abandon = [&](const std::string& why) -> Done {
+        if (why == "cancelled")
+            klog::info("compress", "compression cancelled, removing what was made");
+        else
+            klog::warn("compress", "compression abandoned: {}", why);
         delete_ours(c, j);
         m.store.clear();
         m.j.reset();
@@ -585,6 +640,7 @@ Done TitleCompressor::run()
     if (auto d = c.create_placeholder(ph, m.new_size); !d) return abandon("the new program could not be created: " + d.error());
     j.placeholders.push_back(ph);
     if (!m.store.save(j.text())) return abandon("the journal could not be kept");
+    klog::debug("compress", "writing the new program: placeholder of {} bytes made", m.new_size);
 
     Sha256        whole, body;
     uint64_t      pos = NCA_FULL_HEADER, written = 0;
@@ -608,6 +664,7 @@ Done TitleCompressor::run()
     // The same bytes as the measured pass, or something is not deterministic.
     if (m.rc->new_header() != m.header || m.rc->new_size() != m.new_size || written != m.body_size || body.digest() != m.body_digest)
         return abandon("the second pass did not give the first one's bytes");
+    klog::debug("compress", "new program written: {} body bytes in {} ms", written, took_ms(started));
     const auto nca_hash = whole.digest();
     const ContentId new_program = content_id_of(nca_hash);
     if (c.has_content(new_program)) return abandon("a content with the id the new program would take is already there");
@@ -617,6 +674,7 @@ Done TitleCompressor::run()
     if (auto d = c.register_placeholder_as(ph, new_program); !d) return abandon("the new program could not be registered: " + d.error());
 
     // Read back: the hash, then the whole of it against the original.
+    klog::debug("compress", "reading the new program back ({} bytes)", m.new_size);
     {
         Cached rd{c, new_program, {}, ~0ull, m.new_size};
         Sha256 again;
@@ -637,6 +695,7 @@ Done TitleCompressor::run()
         if (!same) return abandon(stopped() ? "cancelled" : "the new program differs from the original: " + same.error());
     }
 
+    klog::debug("compress", "the new program reads back and matches the original ({} ms)", took_ms(started));
     // The content meta, with the program as it now is, in an NCA of its own.
     ContentInfo now;
     now.hash = nca_hash;
@@ -684,11 +743,14 @@ Done TitleCompressor::run()
         record = *rec;
     }
     if (stopped()) return abandon("cancelled");
+    klog::debug("compress", "new record: {} bytes, new program {}, new meta {}", record.size(),
+                content_id_hex(new_program), content_id_hex(new_meta));
     j.new_record = record;
     if (!m.store.save(j.text())) return abandon("the journal could not be kept");
 
     // The swap. From here a failure puts the old record back.
     auto undo = [&](const std::string& why) -> Done {
+        klog::warn("compress", "swap failed, restoring: {}", why);
         const Done back = restore(c, j);
         if (!back) return fail(why + " (and the original could not be restored: " + back.error() + "; the journal is kept)");
         delete_ours(c, j);
@@ -697,6 +759,7 @@ Done TitleCompressor::run()
         return fail(why);
     };
     const MetaKey result = j.result_key();
+    klog::info("compress", "swapping the record of {:016X} to v{}", result.id, result.version);
     if (auto d = c.set_meta(result, record); !d) return undo("the record could not be replaced: " + d.error());
     if (m.merging) {   // one title now, at the update's version
         if (auto d = c.remove_meta(m.key); !d) return undo("the game's old record could not be removed: " + d.error());
@@ -736,13 +799,16 @@ Done TitleCompressor::run()
     j.phase = CompressJournal::Phase::Swapped;
     if (!m.store.save(j.text())) return undo("the journal could not be kept");
     m.swapped = true;
+    klog::info("compress", "title {:016X} compressed and swapped in {} ms, awaiting keep or revert", m.key.id,
+               took_ms(started));
     return {};
 }
 
 Done TitleCompressor::keep()
 {
     Impl& m = *impl;
-    if (!m.swapped || !m.j) return fail("nothing to keep");
+    if (!m.swapped || !m.j) return bad("nothing to keep");
+    klog::debug("compress", "keep requested");
     const Done d = do_keep(m.console, m.store, *m.j);
     if (d) m.swapped = false;
     return d;
@@ -751,7 +817,8 @@ Done TitleCompressor::keep()
 Done TitleCompressor::revert()
 {
     Impl& m = *impl;
-    if (!m.swapped || !m.j) return fail("nothing to revert");
+    if (!m.swapped || !m.j) return bad("nothing to revert");
+    klog::debug("compress", "revert requested");
     const Done d = do_revert(m.console, m.store, *m.j);
     if (d) m.swapped = false;
     return d;
@@ -760,9 +827,17 @@ Done TitleCompressor::revert()
 Parsed<TitleCompressor::Left> TitleCompressor::recover(Console& c, JournalStore& store)
 {
     const auto text = store.load();
-    if (!text) return Left{};
+    if (!text) {
+        klog::debug("compress", "recover: no journal left");
+        return Left{};
+    }
     const auto j = CompressJournal::parse(*text);
-    if (!j) return Left{};   // another version's: not read, not touched
+    if (!j) {
+        klog::warn("compress", "recover: a journal of {} bytes that is not readable (another version's), left alone",
+                   text->size());
+        return Left{};   // another version's: not read, not touched
+    }
+    klog::info("compress", "recover: a journal of {:016X} left in phase {}", j->key.id, (int)j->phase);
     const auto cur = c.get_meta(j->result_key());
     if (cur && !j->new_record.empty() && *cur == j->new_record && j->phase == CompressJournal::Phase::Keeping) {
         // The user had kept it: finish deleting the old contents.
@@ -771,12 +846,14 @@ Parsed<TitleCompressor::Left> TitleCompressor::recover(Console& c, JournalStore&
     }
     if (cur && !j->new_record.empty() && *cur == j->new_record) {
         Left l;
+        klog::info("compress", "recover: {:016X} is compressed, awaiting the user's decision", j->key.id);
         l.found = Found::AwaitingDecision;
         l.key = j->result_key();
         return l;
     }
     // The record is not ours (still the old one, or changed since): whatever
     // this run made and nothing uses goes; the title is not touched.
+    klog::info("compress", "recover: the record is not ours, cleaning up what the interrupted run made");
     delete_ours(c, *j);
     store.clear();
     Left l;
@@ -788,7 +865,7 @@ Done TitleCompressor::keep_left(Console& c, JournalStore& store)
 {
     const auto text = store.load();
     const auto j = text ? CompressJournal::parse(*text) : std::nullopt;
-    if (!j) return fail("nothing to keep");
+    if (!j) return bad("nothing to keep");
     return do_keep(c, store, *j);
 }
 
@@ -796,7 +873,7 @@ Done TitleCompressor::revert_left(Console& c, JournalStore& store)
 {
     const auto text = store.load();
     const auto j = text ? CompressJournal::parse(*text) : std::nullopt;
-    if (!j) return fail("nothing to revert");
+    if (!j) return bad("nothing to revert");
     return do_revert(c, store, *j);
 }
 
