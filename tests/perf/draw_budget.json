@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "screens": {
+    "home": {
+      "draw_calls": 320,
+      "triangles": 12351
+    },
+    "library": {
+      "draw_calls": 236,
+      "triangles": 7529
+    },
+    "catalogue": {
+      "draw_calls": 296,
+      "triangles": 9591
+    },
+    "downloads": {
+      "draw_calls": 121,
+      "triangles": 3817
+    }
+  }
+}
