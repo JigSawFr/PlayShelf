@@ -404,6 +404,9 @@ no_prices_SRC := $(KIT)/util/paths.cpp source/action/notice_logic.cpp source/uti
 # A cache folder's files past their life, removed.
 cache_purge_SRC := source/util/cache_purge.cpp tests/cache_purge/test.cpp
 
+# The decoded covers kept in memory, and the size bound of their folder.
+icon_cache_SRC := source/util/icon_cache.cpp tests/icon_cache/test.cpp
+
 TESTS := $(sort $(patsubst %_SRC,%,$(filter %_SRC,$(.VARIABLES))))
 TEST_PROGRAMS := $(addprefix $(TESTOUT)/,$(TESTS))
 TEST_OKS := $(addsuffix .ok,$(TEST_PROGRAMS))
