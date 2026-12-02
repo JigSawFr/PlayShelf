@@ -9,6 +9,7 @@
 #include "library/catalog.hpp"
 #include "library/seen.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 #include "util/listeners.hpp"
 #include "util/paths.hpp"
 
@@ -29,7 +30,11 @@ std::string file()
 void keep()
 {
     s_listeners.notify();
-    if (s_newer) return;
+    if (s_newer) {
+        klog::warn("hidden", "not_interested not saved: the file is from a newer build");
+        return;
+    }
+    klog::debug("hidden", "save: {} games queued", s_games.size());
     ui::save_later("not_interested", file(), library::ids_text(s_games));
 }
 }   // namespace
@@ -37,26 +42,42 @@ void keep()
 void start()
 {
     std::string text;
-    if (!paths::read_file(file(), text)) return;
+    if (!paths::read_file(file(), text)) {
+        klog::debug("hidden", "start: no file ({})", file());
+        return;
+    }
     s_newer = library::ids_newer(text);
     if (s_newer) aurore::Logger::warning("not_interested: {} is from a newer PlayShelf, left as it is", file());
     s_games = library::ids_of(text, MAX_GAMES);
+    klog::info("hidden", "loaded {} not-interested games from {} bytes (newer build: {})", s_games.size(), text.size(),
+               s_newer);
 }
 
 void add(uint64_t title_id, const std::string& name)
 {
     const uint64_t base = library::base_of(title_id);
-    if (!base || std::ranges::contains(s_games, base)) return;
+    if (!base || std::ranges::contains(s_games, base)) {
+        klog::debug("hidden", "add {:016X}: ignored ({})", title_id, base ? "already listed" : "no base id");
+        return;
+    }
     s_games.insert(s_games.begin(), base);
     // The oldest go when it is full: what was put away long ago may please now.
-    if (s_games.size() > MAX_GAMES) s_games.resize(MAX_GAMES);
+    if (s_games.size() > MAX_GAMES) {
+        klog::debug("hidden", "list full: the oldest dropped ({} -> {})", s_games.size(), MAX_GAMES);
+        s_games.resize(MAX_GAMES);
+    }
+    klog::info("hidden", "added {:016X} ({} games)", base, s_games.size());
     ui::notify(aurore::getStr("playshelf/not_interested/added", name), ui::Toast::Done);
     keep();
 }
 
 void clear()
 {
-    if (s_games.empty()) return;
+    if (s_games.empty()) {
+        klog::debug("hidden", "clear: already empty");
+        return;
+    }
+    klog::info("hidden", "cleared {} games", s_games.size());
     s_games.clear();
     ui::notify(aurore::getStr("playshelf/not_interested/cleared"), ui::Toast::Done);
     keep();

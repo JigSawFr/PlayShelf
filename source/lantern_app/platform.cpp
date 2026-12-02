@@ -4,6 +4,7 @@
 #include "lantern_app/discovery.hpp"
 #include "lantern_app/system.hpp"
 #include "library/servers.hpp"
+#include "util/klog.hpp"
 #include "util/paths.hpp"
 #include "app.hpp"
 
@@ -31,8 +32,12 @@ struct NoNetwork final : lantern::Transport
 // kept as the server's LAN address, so the next start does not ask again. "" when nothing answers.
 std::string relocate_by_uid(const std::string& uid)
 {
+    klog::debug("lantern", "relocate: asking the network for a known server");
     auto socket = BroadcastSocket::open();
-    if (!socket) return "";
+    if (!socket) {
+        klog::warn("lantern", "relocate: no UDP socket");
+        return "";
+    }
     for (const Found& f : discover(*socket, directed_broadcast().value_or(""))) {
         if (f.uid != uid) continue;
         std::vector<library::Server> all = library::load_servers();
@@ -45,8 +50,10 @@ std::string relocate_by_uid(const std::string& uid)
         }
         std::string why;
         if (changed) (void)library::save_servers(all, &why);   // not kept: it is asked again next time
+        klog::info("lantern", "relocate: server found again on the network (address changed: {})", changed);
         return f.url;
     }
+    klog::debug("lantern", "relocate: the server did not answer");
     return "";
 }
 #endif
@@ -61,6 +68,7 @@ std::string user_agent() { return std::string("PlayShelf/") + app::version(); }
 Platform::Platform()
 {
     if (s_sim.transport) {
+        klog::debug("lantern", "platform: simulator transport");
         transport_ = s_sim.transport();
         if (s_sim.store) sim_store_ = s_sim.store();
         env_ = std::make_unique<Env>(Env{ *transport_, trust_, random_, clock_, user_agent(), "switch", "" });
@@ -84,7 +92,12 @@ Platform::Platform()
     if (made) transport_ = std::make_unique<lantern::curl::CurlTransport>(std::move(*made));
     else problem_ = std::string(made.error().detail());
 #endif
-    if (!transport_) transport_ = std::make_unique<NoNetwork>();
+    if (!transport_) {
+        klog::warn("lantern", "platform: no transport, network off ({})", problem_.empty() ? "unknown" : problem_);
+        transport_ = std::make_unique<NoNetwork>();
+    } else {
+        klog::debug("lantern", "platform: transport ready");
+    }
     env_ = std::make_unique<Env>(Env{ *transport_, trust_, random_, clock_, user_agent(), "switch", "" });
 #if !defined(__EMSCRIPTEN__)
     env_->relocate = relocate_by_uid;

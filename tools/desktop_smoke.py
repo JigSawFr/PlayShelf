@@ -17,7 +17,7 @@ The "atlas" scenario lets the demo's Atlas files come (the other scenarios turn 
 opens, in the Catalogue ordered by the best known, the game the demo's Atlas says most of: its sheet with the score, its
 series row, its Details tab with the reviews' tiles.
 
-Usage: tools/desktop_smoke.py <out-dir> [loading|atlas]   (needs DISPLAY, xdotool, ImageMagick)
+Usage: tools/desktop_smoke.py <out-dir> [loading|atlas|journal]   (needs DISPLAY, xdotool, ImageMagick)
 Environment knobs of the simulated backend (PLAYSHELF_SIM_*) are passed
 through; the console time is fixed (PLAYSHELF_SIM_NOW, TZ), the focus glow
 still (PLAYSHELF_SIM_STILL_FOCUS) and the header's version badge on one
@@ -45,7 +45,8 @@ OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "smoke")
 SCENARIO = sys.argv[2] if len(sys.argv) > 2 else ""
 LOADING = SCENARIO == "loading"
 ATLAS = SCENARIO == "atlas"
-if SCENARIO not in ("", "loading", "atlas"):
+JOURNAL = SCENARIO == "journal"
+if SCENARIO not in ("", "loading", "atlas", "journal"):
     print("unknown scenario:", SCENARIO)
     sys.exit(2)
 os.makedirs(OUT, exist_ok=True)
@@ -67,6 +68,12 @@ for rel, text in (
 ):
     os.makedirs(os.path.dirname(os.path.join(other_sd, rel)), exist_ok=True)
     open(os.path.join(other_sd, rel), "w").write(text)
+
+# The "journal" scenario starts in developer mode with the journal at Verbose,
+# so Preferences › Logs offers every level and the Journal screen has lines.
+if JOURNAL:
+    open(os.path.join(run_dir, "playshelf_data", "config.json"), "w").write(
+        '{"schema": 1, "dev_mode": true, "log_level": "verbose"}\n')
 
 # The Boréale agent (Preferences › Boréale agent): an older one on the SD card,
 # running, and a newer one carried in the romfs, so the screen offers the update.
@@ -368,6 +375,32 @@ if not logged("start-up: intro, 2000 ms at least"):
 
 if LOADING:
     shot("01_loading")
+    finish()
+
+if JOURNAL:
+    time.sleep(4)                # the demo's pictures come
+    key("Down", 4)               # Preferences
+    key("Right")                 # into Preferences: the language tile
+    go_to("Journal level", "Down", 60)
+    shot("01_logs_section")
+    key("Return")
+    shot("02_level_picker")      # Debug and Verbose offered: developer mode is on
+    key("Escape")
+    go_to("Open the journal", "Down", 20)
+    shot("03_logs_rotation")
+    key("Return")
+    time.sleep(1)
+    shot("04_journal_verbose")   # the lines of this start, the newest at the bottom
+    key("y")                     # the level shown
+    shot("05_journal_level_picker")
+    key("Down", 2)
+    key("Return")                # Info
+    time.sleep(1)
+    shot("06_journal_info")
+    key("x")                     # the module
+    shot("07_journal_module_picker")
+    key("Escape")
+    key("Escape")
     finish()
 
 if ATLAS:

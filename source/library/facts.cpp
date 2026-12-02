@@ -4,9 +4,12 @@
 #include "util/title_id.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <set>
 
 #include <aurore/extern/nlohmann/json.hpp>
+
+#include "util/klog.hpp"
 
 namespace library
 {
@@ -56,15 +59,21 @@ bool FactsBook::put(uint64_t base_id, Facts facts)
         it->second = std::move(facts);
         return true;
     }
-    if (this->games.size() >= MAX_FACTS) return false;
+    if (this->games.size() >= MAX_FACTS) {
+        klog::warn("library", "facts: limit of {} games reached, one dropped", MAX_FACTS);
+        return false;
+    }
     this->games.emplace(base_id, std::move(facts));
     return true;
 }
 
 void FactsBook::add_missing(const FactsBook& older)
 {
+    const size_t before = this->games.size();
     for (const auto& [id, f] : older.games)
         if (!this->games.contains(id) && this->games.size() < MAX_FACTS) this->games.emplace(id, f);
+    klog::debug("library", "facts merged: {} older, {} added, {} in all", older.games.size(), this->games.size() - before,
+                this->games.size());
 }
 
 std::string FactsBook::to_json() const
@@ -86,18 +95,25 @@ std::string FactsBook::to_json() const
         out[key] = std::move(j);
     }
     nlohmann::json root = { { "schema", SCHEMA }, { "games", std::move(out) } };
+    klog::verbose("library", "facts serialised: {} games", this->games.size());
     return root.dump();
 }
 
 bool FactsBook::from_json(const std::string& text)
 {
+    const auto t0 = std::chrono::steady_clock::now();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object()) return false;
+    if (!root.is_object()) {
+        klog::warn("library", "facts: not a JSON object ({} bytes)", text.size());
+        return false;
+    }
     const auto schema = root.find("schema");
     const auto list = root.find("games");
     if (schema == root.end() || !schema->is_number_integer() || schema->get<int>() != SCHEMA || list == root.end() ||
-        !list->is_object())
+        !list->is_object()) {
+        klog::warn("library", "facts: missing games or schema other than {}", SCHEMA);
         return false;
+    }
     this->games.clear();
     for (const auto& [key, j] : list->items()) {
         if (key.size() != 16 || key.find_first_not_of("0123456789ABCDEF") != std::string::npos || !j.is_object()) continue;
@@ -115,6 +131,8 @@ bool FactsBook::from_json(const std::string& text)
         f.nsu_id = number_of<uint64_t>(j, "nsu", UINT64_MAX);
         this->put(*number::parse<uint64_t>(key, 16), std::move(f));   // 16 hex digits, checked above
     }
+    klog::debug("library", "facts read: {} of {} games, {} bytes in {} ms", this->games.size(), list->size(), text.size(),
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 

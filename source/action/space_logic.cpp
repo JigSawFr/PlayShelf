@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <numeric>
 
+#include "util/klog.hpp"
+
 namespace space_logic
 {
 
@@ -11,12 +13,15 @@ uint64_t shortfall(uint64_t free, uint64_t remaining)
 {
     const uint64_t need = remaining + SPARE;
     if (need < remaining) return UINT64_MAX;   // wrapped around
-    return need > free ? need - free : 0;
+    const uint64_t miss = need > free ? need - free : 0;
+    klog::debug("space", "shortfall: need {} (+{} spare), free {}, missing {}", remaining, SPARE, free, miss);
+    return miss;
 }
 
 Plan plan(uint64_t missing, const std::vector<Candidate>& games)
 {
     Plan out;
+    klog::debug("space", "plan: missing {} bytes, {} candidate game(s)", missing, games.size());
     if (missing == 0) {
         out.enough = true;
         return out;
@@ -35,6 +40,8 @@ Plan plan(uint64_t missing, const std::vector<Candidate>& games)
     size_t   taken = 0;
     while (taken < order.size() && freed < missing) freed += games[order[taken++]].size;
     out.enough = freed >= missing;
+    klog::debug("space", "plan: {} eligible, {} taken first-pass, {} bytes freed, enough={}", order.size(), taken, freed,
+                out.enough);
     if (!out.enough) {
         out.freed = freed;
         out.picks.assign(order.begin(), order.end());
@@ -50,6 +57,7 @@ Plan plan(uint64_t missing, const std::vector<Candidate>& games)
     }
     out.freed = freed;
     out.picks = std::move(order);
+    klog::info("space", "plan: {} game(s) to remove, {} bytes freed for {} missing", out.picks.size(), freed, missing);
     return out;
 }
 

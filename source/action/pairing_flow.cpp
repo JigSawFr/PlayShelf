@@ -14,6 +14,7 @@
 #include "lantern_app/platform.hpp"
 #include "library/servers.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 
@@ -42,9 +43,11 @@ bool remember(const std::string& id, const std::string& uid, const std::string& 
         }
     std::string why;
     if (!library::save_servers(all, &why)) {
+        klog::error("pairing", "servers.json not saved after pairing: {}", why);
         ui::error("playshelf/library/save_failed"_i18n, why);
         return false;
     }
+    klog::debug("pairing", "server entry updated in servers.json ({} servers)", all.size());
     return true;
 }
 
@@ -67,6 +70,8 @@ void show_code(const library::Server& server, std::shared_ptr<lantern_app::Platf
                std::shared_ptr<lantern_app::Pairing> p, std::function<void(bool)> done)
 {
     auto cancelled = std::make_shared<std::atomic<bool>>(false);
+    klog::info("pairing", "code shown, waiting for the approval (give up after {} s, poll every {} s)", GIVE_UP_SECONDS,
+               p->pairing.wait ? p->pairing.wait : 5);
 
     auto* row = new aurore::Box(aurore::Axis::ROW);
     row->setAlignItems(aurore::AlignItems::CENTER);
@@ -78,12 +83,17 @@ void show_code(const library::Server& server, std::shared_ptr<lantern_app::Platf
                                  "playshelf/pairing/qr_note"_i18n, 260));
     const std::string key = p->fingerprint.empty() ? "playshelf/pairing/no_key"_i18n : p->fingerprint;
     auto* dialog = ui::dialog(aurore::getStr("playshelf/pairing/body", text::short_url(p->verify), key), row);
-    ui::add_cancel(dialog, [cancelled]() { *cancelled = true; });
+    ui::add_cancel(dialog, [cancelled]() {
+        klog::info("pairing", "cancelled from the dialog");
+        *cancelled = true;
+    });
     dialog->open();
 
     const std::string id = server.id;
     ui::in_background("Lantern pairing", [platform, p, cancelled, dialog, done, id]() {
         Outcome out;
+        int     polls = 0;
+        const auto t0 = std::chrono::steady_clock::now();
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(GIVE_UP_SECONDS);
         while (!*cancelled && !ui::quitting() && std::chrono::steady_clock::now() < deadline) {
             const uint32_t wait = p->pairing.wait ? p->pairing.wait : 5;
@@ -91,10 +101,13 @@ void show_code(const library::Server& server, std::shared_ptr<lantern_app::Platf
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             if (*cancelled || ui::quitting()) break;
             const auto state = lantern_app::poll_pairing(*p, platform->store());
+            polls++;
             if (!state) {
                 out.why = lantern_app::describe(state.error());
+                klog::warn("pairing", "poll {} failed: {}", polls, out.why);
                 break;
             }
+            klog::verbose("pairing", "poll {}: {}", polls, *state ? "approved" : "still pending");
             if (*state) {
                 out.paired = true;
                 out.uid = p->uid;
@@ -103,6 +116,9 @@ void show_code(const library::Server& server, std::shared_ptr<lantern_app::Platf
             }
         }
         if (!out.paired && out.why.empty() && !*cancelled) out.why = "playshelf/pairing/expired"_i18n;
+        klog::debug("pairing", "wait over after {} polls, {} s: paired={} cancelled={} quitting={}", polls,
+                    std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t0).count(),
+                    out.paired, (bool)*cancelled, ui::quitting());
         aurore::sync([out, cancelled, dialog, done, id]() {
             s_busy = false;
             if (*cancelled) {
@@ -112,6 +128,7 @@ void show_code(const library::Server& server, std::shared_ptr<lantern_app::Platf
             *cancelled = true;
             dialog->close();
             if (!out.paired) {
+                klog::warn("pairing", "not paired: {}", out.why);
                 ui::error(aurore::getStr("playshelf/pairing/failed", out.why));
                 if (done) done(false);
                 return;
@@ -120,6 +137,7 @@ void show_code(const library::Server& server, std::shared_ptr<lantern_app::Platf
                 if (done) done(false);
                 return;
             }
+            klog::info("pairing", "paired, uid kept in servers.json");
             ui::notify(aurore::getStr("playshelf/pairing/paired", out.name));
             if (done) done(true);
         });
@@ -129,16 +147,27 @@ void show_code(const library::Server& server, std::shared_ptr<lantern_app::Platf
 
 void start(const library::Server& server, std::function<void(bool)> done)
 {
-    if (ui::refuse_read_only()) return;
-    if (s_busy) return;
+    if (ui::refuse_read_only()) {
+        klog::debug("pairing", "start: refused, read-only mode");
+        return;
+    }
+    if (s_busy) {
+        klog::debug("pairing", "start: ignored, a pairing is already running");
+        return;
+    }
     s_busy = true;
+    klog::info("pairing", "starting a pairing (connection mode {}, lan={}, wan={})", (int)server.connection,
+               !server.lan_url.empty(), !server.wan_url.empty());
     ui::notify("playshelf/pairing/starting"_i18n);
     ui::in_background("Lantern pairing", [server, done]() {
         auto platform = std::make_shared<lantern_app::Platform>();
         auto pairing  = std::make_shared<lantern_app::Pairing>();
         std::string why;
         bool        ok = false;
-        for (const auto& [url, on_lan] : candidates(server)) {
+        const auto addrs = candidates(server);
+        klog::debug("pairing", "{} address(es) to try", addrs.size());
+        for (const auto& [url, on_lan] : addrs) {
+            klog::debug("pairing", "begin_pairing on the {} address", on_lan ? "LAN" : "Internet");
             auto p = lantern_app::begin_pairing(url, on_lan, "PlayShelf", platform->env());
             if (p) {
                 *pairing = std::move(*p);
@@ -146,11 +175,13 @@ void start(const library::Server& server, std::function<void(bool)> done)
                 break;
             }
             why = lantern_app::describe(p.error());
+            klog::warn("pairing", "begin_pairing on the {} address failed: {}", on_lan ? "LAN" : "Internet", why);
         }
         if (!ok && why.empty()) why = platform->problem().empty() ? "the server has no https:// address" : platform->problem();
         aurore::sync([ok, why, server, platform, pairing, done]() {
             if (!ok) {
                 s_busy = false;
+                klog::warn("pairing", "no address answered: {}", why);
                 ui::error(aurore::getStr("playshelf/pairing/failed", why));
                 if (done) done(false);
                 return;
@@ -162,14 +193,19 @@ void start(const library::Server& server, std::function<void(bool)> done)
 
 void unpair(const library::Server& server)
 {
-    if (server.uid.empty()) return;
+    if (server.uid.empty()) {
+        klog::debug("pairing", "unpair: server was not paired, nothing to do");
+        return;
+    }
+    klog::info("pairing", "unpairing a server");
     lantern_app::FileCredentialStore store;
     (void)store.erase(server.uid);
     std::vector<library::Server> all = library::load_servers();
     for (library::Server& s : all)
         if (s.id == server.id) s.uid.clear();
     std::string why;
-    (void)library::save_servers(all, &why);
+    const bool saved = library::save_servers(all, &why);
+    klog::debug("pairing", "unpair: credential erased, servers.json {}", saved ? "saved" : "not saved: " + why);
 }
 
 }   // namespace pairing_flow

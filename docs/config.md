@@ -52,5 +52,8 @@ PlayShelf keeps its settings in `sd:/config/playshelf/config.json` (`./playshelf
 | `logs_keep` | `0`, `5`, `10`, `20`, `50` | `20` | The reports and crash files kept, by number (`0`: no limit) |
 | `logs_keep_days` | `0`, `7`, `30`, `90`, `365` | `0` | …by age in days |
 | `logs_keep_mb` | `0`, `1`, `5`, `20` | `0` | …by size in MB |
+| `log_level` | `error`, `warn`, `info`, `debug`, `verbose` | `info` | The journal's level (Preferences › Logs). `debug` and `verbose` count only while developer mode is on, else `info` is used |
+| `log_max_kb` | `256`, `512`, `1024`, `2048` | `512` | The size a session file is cut at, in KB |
+| `log_keep_files` | `1`, `2`, `3`, `5`, `10` | `3` | The older parts of a cut session file that stay |
 
 The GitHub sign-in of the developer tools is kept apart, in `sd:/config/playshelf/github_token`, sealed for this console: encrypted (AES-128-CTR) and authenticated (HMAC-SHA256) with keys derived from the console's own key (`library/boreale-kit/source/util/secret_box.hpp`), so a copy of the SD card opens nothing on another console. A token an older version kept as it is is sealed the first time it is read.

@@ -21,6 +21,7 @@
 #include "tab/catalogue_tab.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 #include "util/patches.hpp"
 #include "util/title_id.hpp"
 #include "view/cover_placeholder.hpp"
@@ -67,16 +68,20 @@ enum Tab : size_t { OVERVIEW, UPDATES, DLCS, DETAILS };
 
 void GameActivity::show(Page page)
 {
+    klog::info("game", "opening game {:016X}, installed {}, {} update(s), {} DLC(s)", page.title_id, page.lines.installed,
+               page.lines.update_count, page.lines.dlc_count);
     aurore::Application::pushActivity(new GameActivity(std::move(page)));
 }
 
 GameActivity::~GameActivity()
 {
+    klog::debug("game", "game screen closed: {:016X}", this->page.title_id);
     *this->alive = false;
 }
 
 void GameActivity::onContentAvailable()
 {
+    klog::debug("game", "game screen content ready: {:016X}", this->page.title_id);
     if (auto* applet = dynamic_cast<aurore::AppletFrame*>(this->getContentView())) applet->setTitle(this->page.name);
     this->banner = new Banner();
     hero->addView(this->banner, 0);
@@ -99,9 +104,11 @@ void GameActivity::onContentAvailable()
 
     // What Nlib API knows of it: asked once the page is up.
     if (this->page.title_id) {
+        klog::debug("game", "asking the Nlib details of {:016X}", this->page.title_id);
         ui::Weak weak(this->alive);
         nlib_flow::details(this->page.title_id, [this, weak](std::shared_ptr<const titledb::Details> d) {
             const ui::Alive held = weak.lock();
+            if (held && *held && !d) klog::debug("game", "no Nlib details for this game");
             if (held && *held && d) this->show_details(d);
         });
     }
@@ -192,6 +199,7 @@ void GameActivity::add_tabs()
         box->addView(kit::label(label, 18, "cadran/text2"));
         const size_t index = tab;
         box->registerClickAction([this, index](aurore::View*) {
+            klog::info("game", "tab {} chosen", index);
             this->select(index, true);
             return true;
         });
@@ -208,6 +216,7 @@ void GameActivity::add_tabs()
                 at = (at + this->tabs.size() + (size_t)by) % this->tabs.size();
                 if (this->tabs[at]->getVisibility() == aurore::Visibility::VISIBLE) break;
             }
+            klog::info("game", "tab {} chosen with {}", at, by < 0 ? "L" : "R");
             this->select(at, true);
             return true;
         };
@@ -221,6 +230,7 @@ void GameActivity::add_tabs()
         const std::string name = this->page.name;
         auto hint = [game_id]() { return wishlist::has(game_id) ? "playshelf/wishlist/remove"_i18n : "playshelf/wishlist/add"_i18n; };
         this->getContentView()->registerAction(hint(), aurore::BUTTON_X, [this, game_id, name, hint](aurore::View*) {
+            klog::info("game", "X: wishlist toggled for {:016X} (was {})", game_id, wishlist::has(game_id));
             wishlist::toggle(game_id, name);
             this->getContentView()->updateActionHint(aurore::BUTTON_X, hint());
             aurore::Application::getGlobalHintsUpdateEvent()->fire();
@@ -234,6 +244,8 @@ void GameActivity::add_tabs()
     this->add_lines(lines_box, main);
     // Where it is to be had: a chip a server (Details says what each has).
     const std::vector<library_flow::Source> sources = library_flow::sources(this->page.title_id);
+    klog::debug("game", "{:016X}: {} source(s), {} main line(s), {} update line(s), {} DLC line(s)", this->page.title_id,
+                sources.size(), main.size(), l.updates.size(), l.dlcs.size());
     if (!sources.empty()) {
         auto* row = new aurore::Box(aurore::Axis::ROW);
         row->setAlignItems(aurore::AlignItems::CENTER);
@@ -282,6 +294,7 @@ void GameActivity::add_tabs()
 void GameActivity::select(size_t tab, bool focus)
 {
     if (tab >= this->tabs.size()) return;
+    klog::debug("game", "tab {} -> {}, focus {}", this->current, tab, focus);
     this->current = tab;
     for (size_t i = 0; i < this->tabs.size(); i++) {
         const bool on = i == tab;
@@ -297,7 +310,11 @@ void GameActivity::select(size_t tab, bool focus)
 // first.
 void GameActivity::add_lines(aurore::Box* pane, const std::vector<ui::Choice>& lines)
 {
-    if (lines.empty()) return;
+    if (lines.empty()) {
+        klog::debug("game", "no lines for this pane");
+        return;
+    }
+    klog::debug("game", "{} line(s) in a pane", lines.size());
     auto*       holder = new aurore::Box(aurore::Axis::COLUMN);
     holder->setAlignItems(aurore::AlignItems::STRETCH);
     pane->addView(holder);
@@ -322,7 +339,9 @@ void GameActivity::add_lines(aurore::Box* pane, const std::vector<ui::Choice>& l
                                        : c.tone == ui::Choice::Tone::WARN ? "cadran/amber_surf"
                                                                           : "cadran/teal_soft");
         const std::function<void()> run = c.run;
-        cell->registerClickAction([run](aurore::View*) {
+        const std::string label = c.label;
+        cell->registerClickAction([run, label](aurore::View*) {
+            klog::info("game", "A: line \"{}\" chosen", label);
             aurore::Application::popActivity(aurore::TransitionAnimation::FADE, [run]() {
                 if (run) aurore::sync(run);
             });
@@ -334,6 +353,7 @@ void GameActivity::add_lines(aurore::Box* pane, const std::vector<ui::Choice>& l
 void GameActivity::show_details(std::shared_ptr<const titledb::Details> d)
 {
     this->details = d;
+    klog::debug("game", "Nlib details in: name {} byte(s), intro {} byte(s)", d->name.size(), d->intro.size());
     const uint64_t base = library::base_of(this->page.title_id);
     // Its name, for a game known only by its title id.
     if (!d->name.empty() && this->page.name == title_id::text(this->page.title_id)) {
@@ -438,6 +458,7 @@ void GameActivity::show_chips()
 void GameActivity::fill_details_tab()
 {
     facts->clearViews(true);
+    klog::debug("game", "filling the details tab of {:016X}", this->page.title_id);
     const library::Facts           f = nlib_flow::facts(this->page.title_id);
     const library_flow::GameLines& l = this->page.lines;
     const library::GameSignals*    sig = popular_flow::signals()->find(this->page.title_id);
@@ -658,7 +679,11 @@ void GameActivity::fill_details_tab()
 // screen; the tiles there at once, their pictures as they come.
 void GameActivity::add_screens(int count)
 {
-    if (count <= 0 || !screens_box->getChildren().empty()) return;
+    if (count <= 0 || !screens_box->getChildren().empty()) {
+        klog::debug("game", "screenshots skipped: count {}, already shown {}", count, !screens_box->getChildren().empty());
+        return;
+    }
+    klog::debug("game", "{} screenshot(s) of {:016X}", count, this->page.title_id);
     const uint64_t base = library::base_of(this->page.title_id);
     screens_header->setVisibility(aurore::Visibility::VISIBLE);
     aurore::Box* row = nullptr;
@@ -685,6 +710,7 @@ void GameActivity::add_screens(int count)
         image->setScalingType(aurore::ImageScalingType::FIT);
         tile->addView(image);
         tile->registerClickAction([base, count, n](aurore::View*) {
+            klog::info("game", "A: screenshot {}/{} opened", n, count);
             aurore::Application::pushActivity(new ShotActivity(base, count, n), aurore::TransitionAnimation::FADE);
             return true;
         });
@@ -702,6 +728,7 @@ void GameActivity::add_screens(int count)
 void GameActivity::add_others(const std::string& title_text, std::vector<Other> others)
 {
     if (others.empty()) return;
+    klog::debug("game", "\"{}\": {} similar game(s), showing at most {}", title_text, others.size(), MAX_OTHERS);
     if (others.size() > MAX_OTHERS) others.resize(MAX_OTHERS);
     auto* header = new aurore::Header();
     header->setTitle(title_text);
@@ -720,6 +747,7 @@ void GameActivity::add_others(const std::string& title_text, std::vector<Other> 
         tile->set_detail("");
         const std::function<void()> open = o.open;
         tile->registerClickAction([open](aurore::View*) {
+            klog::info("game", "A: similar game opened");
             if (open) open();
             return true;
         });

@@ -2,6 +2,7 @@
 #include "tab/catalogue_tab.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <iterator>
 #include <map>
@@ -21,6 +22,7 @@
 #include "library/servers.hpp"
 #include "tab/filter_sheet.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 #include "view/game_tile.hpp"
 #include "view/tool_chip.hpp"
 
@@ -112,6 +114,7 @@ CatalogueTab::CatalogueTab()
     : TabBase("xml/tab/catalogue.xml", false), list(this)
 {
     s_live = this;
+    klog::debug("catalogue", "catalogue tab built");
     homebrew_panel = std::make_unique<HomebrewPanel>(homebrew, status);
     cadran::kit::Empty empty = cadran::kit::empty("shelf");
     empty.title->setText("playshelf/library/empty_title"_i18n);
@@ -126,6 +129,7 @@ CatalogueTab::CatalogueTab()
         b->setMarginLeft(8);
         b->setMarginRight(8);
         b->registerClickAction([run](aurore::View*) {
+            klog::info("catalogue", "A: empty-state button pressed");
             run();
             return true;
         });
@@ -143,6 +147,7 @@ CatalogueTab::CatalogueTab()
     // The queue's changes: the header's line, and the covers once an
     // install ended.
     this->downloads_listener = download_flow::listen(ui::guarded(this->alive, [this]() {
+        klog::verbose("catalogue", "downloads changed, tab shown {}", this->shown());
         if (this->shown()) this->refresh();
     }));
     // The controls, a pill each.
@@ -155,34 +160,41 @@ CatalogueTab::CatalogueTab()
     for (ToolChip* c : { server_cell, kind_cell, search_cell, sort_cell, filter_cell, section_cell }) bar->addView(c);
     cadran::kit::wrap(bar);
     server_cell->registerClickAction([this](aurore::View*) {
+        klog::info("catalogue", "A: server menu");
         this->server_sheet();
         return true;
     });
     kind_cell->registerClickAction([this](aurore::View*) {
+        klog::info("catalogue", "A: kind picker");
         this->pick_kind();
         return true;
     });
     search_cell->registerClickAction([this](aurore::View*) {
+        klog::info("catalogue", "A: search");
         this->search();
         return true;
     });
     sort_cell->registerClickAction([this](aurore::View*) {
+        klog::info("catalogue", "A: sort picker");
         this->pick_sort();
         return true;
     });
     filter_cell->registerClickAction([this](aurore::View*) {
+        klog::info("catalogue", "A: filter sheet");
         this->pick_filter();
         return true;
     });
     // Facts came while a filter or an order needs them: the games again.
     this->nlib_listener = nlib_flow::listen(ui::guarded(this->alive, [this]() { this->facts_came(); }));
     section_cell->registerClickAction([this](aurore::View*) {
+        klog::info("catalogue", "A: section picker");
         this->pick_section();
         return true;
     });
     more->registerClickAction([this](aurore::View*) {
         // The focus stays on the button's place: the first new cover takes it.
         const size_t first = this->built;
+        klog::info("catalogue", "A: more covers, {} of {} shown so far", this->built, this->selection.size());
         this->add_page();
         if (first < this->built && this->grid_row) {
             aurore::View* line = this->grid->getChildren()[first / (size_t)GameTile::columns()];
@@ -191,10 +203,12 @@ CatalogueTab::CatalogueTab()
         return true;
     });
     this->registerAction("playshelf/library/search"_i18n, aurore::BUTTON_Y, [this](aurore::View*) {
+        klog::info("catalogue", "Y: search");
         if (this->server()) this->search();
         return true;
     });
     this->registerAction("playshelf/library/reload"_i18n, aurore::BUTTON_X, [this](aurore::View*) {
+        klog::info("catalogue", "X: reload, {}", s_homebrew ? "homebrew" : "games");
         if (!this->server()) return true;
         if (s_homebrew) this->homebrew_panel->reload();
         else this->load(true);
@@ -211,6 +225,7 @@ const library::Server* CatalogueTab::server() const
 
 CatalogueTab::~CatalogueTab()
 {
+    klog::debug("catalogue", "catalogue tab deleted");
     if (s_live == this) s_live = nullptr;
     download_flow::unlisten(this->downloads_listener);
     nlib_flow::unlisten(this->nlib_listener);
@@ -219,6 +234,7 @@ CatalogueTab::~CatalogueTab()
 void CatalogueTab::browse(const library::Filter& filter)
 {
     // A tab is made again when it opens: it reads these.
+    klog::info("catalogue", "browse with a filter, tab already shown {}", s_live && s_live->shown());
     s_query.clear();
     s_section.clear();
     s_order = 0;
@@ -234,11 +250,14 @@ void CatalogueTab::refresh()
     download_flow::show_pill();
     this->servers = library::load_servers();
     const library::Server* s = this->server();
+    klog::debug("catalogue", "refresh: {} server(s), one shown {}, {}, sort {}, query {} char(s)", this->servers.size(), s != nullptr,
+                s_homebrew ? "homebrew" : "games", s_homebrew ? s_horder : s_order, s_query.size());
     if (s) s_server_id = s->id;
     ui::set_visible_all({ { empty_box, !s }, { server_cell, s != nullptr }, { kind_cell, s != nullptr },
                           { search_cell, s != nullptr }, { sort_cell, s != nullptr },
                           { filter_cell, s != nullptr && !s_homebrew }, { homebrew, s && s_homebrew } });
     if (!s) {
+        klog::debug("catalogue", "no server: empty state shown");
         ui::set_visible_all({ { section_cell, false }, { status, false }, { grid, false }, { more, false } });
         this->shown_data = nullptr;
         return;
@@ -272,7 +291,12 @@ void CatalogueTab::load(bool again)
     const library::Server* s = this->server();
     // A fetch already running (this tab made again meanwhile): told when
     // it ends, once.
-    if (!s || this->waiting || (again && library_flow::loading())) return;
+    if (!s || this->waiting || (again && library_flow::loading())) {
+        klog::debug("catalogue", "load skipped: server {}, waiting {}, another fetch running {}", s != nullptr, this->waiting,
+                    library_flow::loading());
+        return;
+    }
+    klog::debug("catalogue", "load of the catalogue, {}", again ? "forced again" : "first time");
     if (again) library_flow::forget(s->id);
     this->why_failed.clear();
     this->shown_data = nullptr;
@@ -280,6 +304,8 @@ void CatalogueTab::load(bool again)
     const std::string asked = s->id;
     library_flow::load(*s, ui::guarded(this->alive, [this, asked](const std::shared_ptr<const library_flow::Loaded>& l, const std::string& why) {
         this->waiting = false;
+        if (!l) klog::warn("catalogue", "catalogue not loaded: {}", why.empty() ? "not trusted" : why);
+        else klog::debug("catalogue", "catalogue loaded: {} title(s)", l->titles.size());
         // Another server shown meanwhile: its catalogue read now (this one's
         // stays for when it comes back).
         if (asked == s_server_id) this->why_failed = l ? "" : why.empty() ? "playshelf/library/not_trusted"_i18n : why;
@@ -333,10 +359,12 @@ void CatalogueTab::build_grid(bool force)
         section_cell->set_active(!s_section.empty());
     }
     const auto installed = library_flow::installed();
+    const auto started = std::chrono::steady_clock::now();
     if (!force && data == this->built_data && key == this->built_key) {
         // Only what is installed changed (an install ended): the covers'
         // lines again, in place (one of them has the focus).
         if (installed != this->built_installed && data) {
+            klog::debug("catalogue", "installed list changed: {} cover(s) updated in place", this->tiles.size());
             this->built_installed = installed;
             for (size_t i = 0; i < this->tiles.size(); i++)
                 show_detail(this->tiles[i], data->titles[this->tile_titles[i]], data->fetch.catalog, *installed);
@@ -364,6 +392,9 @@ void CatalogueTab::build_grid(bool force)
     if (shelves()) this->add_shelves();
     else this->add_page();
     this->show_status();
+    klog::debug("catalogue", "grid built: {} of {} title(s) selected, {} cover(s) shown, {}, forced {}, {} ms",
+                this->selection.size(), data ? data->titles.size() : 0, this->tiles.size(), shelves() ? "shelves" : "pages", force,
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
 }
 
 std::vector<size_t> CatalogueTab::select() const
@@ -418,6 +449,7 @@ void CatalogueTab::ask_facts()
     std::vector<uint64_t> unknown;
     for (const library::Title& t : data->titles)
         if (t.id && nlib_flow::waiting(t.id) && unknown.size() < PAGE) unknown.push_back(t.id);
+    klog::debug("catalogue", "asking Nlib facts for {} game(s) a filter or sort needs", unknown.size());
     nlib_flow::enrich(unknown);
 }
 
@@ -427,7 +459,9 @@ void CatalogueTab::facts_came()
     if (!needs_facts()) return;
     // The covers built again only when what they show changed (one may
     // have the focus); the next games asked either way.
-    if (this->select() != this->selection) this->build_grid(true);
+    const bool changed = this->select() != this->selection;
+    klog::debug("catalogue", "facts came: selection {}", changed ? "changed, grid rebuilt" : "unchanged");
+    if (changed) this->build_grid(true);
     else this->ask_facts();
     this->show_status();
 }
@@ -448,6 +482,7 @@ void CatalogueTab::add_page()
         this->grid_row->addView(this->make_tile(index));
     }
     ui::set_visible(more, data && this->built < this->selection.size());
+    klog::debug("catalogue", "page added: {} of {} cover(s) built, {} per row", this->built, this->selection.size(), per_row);
     // What Nlib API knows of the games just shown, gathered meanwhile (the
     // ones a filter needs are asked instead: build_grid()).
     if (!needs_facts()) nlib_flow::enrich(shown_ids);
@@ -493,6 +528,7 @@ void CatalogueTab::add_shelves()
         for (const std::string& g : facts.categories) by_genre[g].push_back(index);
     }
     std::vector<std::pair<std::string, std::vector<size_t>>> shelves(by_genre.begin(), by_genre.end());
+    klog::debug("catalogue", "{} genre shelf(ves), {} game(s) of no known genre", by_genre.size(), unknown.size());
     std::stable_sort(shelves.begin(), shelves.end(), [](const auto& a, const auto& b) {
         // "Other" with the games not known, at the end.
         if ((a.first == "Other") != (b.first == "Other")) return b.first == "Other";
@@ -536,6 +572,7 @@ void CatalogueTab::add_shelves()
             const std::string g = genre;
             // The grid built again once this click is over (it frees this cover).
             all->registerClickAction([this, g](aurore::View*) {
+                klog::info("catalogue", "A: whole genre \"{}\" opened", g);
                 aurore::sync(ui::guarded(this->alive, [this, g]() {
                     s_filter.genre = g;
                     s_order = 0;
@@ -550,6 +587,7 @@ void CatalogueTab::add_shelves()
 
 void CatalogueTab::open_title(size_t index)
 {
+    klog::info("catalogue", "A: title {} opened", index);
     game_page::open(this->shown_data, index);
 }
 
@@ -562,6 +600,7 @@ void CatalogueTab::server_sheet()
         if (s.id == s_server_id) continue;
         const std::string other = s.id;
         choices.emplace_back(s.name, ui::guarded(this->alive, [this, other]() {
+                                 klog::info("catalogue", "another server chosen");
                                  s_server_id = other;
                                  this->why_failed.clear();
                                  s_section.clear();
@@ -571,7 +610,10 @@ void CatalogueTab::server_sheet()
     }
     if (const library::Server* s = this->server()) {
         const library::Server copy = *s;
-        choices.emplace_back("playshelf/library/reload"_i18n, ui::guarded(this->alive, [this]() { this->load(true); }),
+        choices.emplace_back("playshelf/library/reload"_i18n, ui::guarded(this->alive, [this]() {
+                                 klog::info("catalogue", "server menu: reload");
+                                 this->load(true);
+                             }),
                              "refresh", "", "playshelf/library/group_this"_i18n);
         choices.emplace_back("playshelf/library/edit_server"_i18n, [copy, saved]() { library_flow::edit(copy, saved); },
                              "pencil", "", "playshelf/library/group_this"_i18n);
@@ -595,6 +637,7 @@ void CatalogueTab::server_sheet()
                              "", "playshelf/library/group_add"_i18n);
     }
     const library::Server* s = this->server();
+    klog::debug("catalogue", "server menu: {} choice(s)", choices.size());
     ui::pick_actions("playshelf/library/server"_i18n, choices, s ? s->name : "");
 }
 
@@ -604,6 +647,7 @@ void CatalogueTab::pick_sort()
         std::vector<std::string> names;
         for (size_t i = 0; i < std::size(HORDERS); i++) names.push_back(homebrew_order_text(i));
         ui::pick("playshelf/library/sort"_i18n, names, (int)s_horder, ui::guarded(this->alive, [this](int i) {
+                     klog::info("catalogue", "homebrew order {} -> {}", s_horder, i);
                      s_horder = (size_t)i;
                      this->refresh();
                  }));
@@ -612,6 +656,7 @@ void CatalogueTab::pick_sort()
     std::vector<std::string> labels;
     for (size_t i = 0; i < std::size(ORDERS); i++) labels.push_back(order_text(i));
     ui::pick("playshelf/library/sort"_i18n, labels, (int)s_order, ui::guarded(this->alive, [this](int i) {
+                 klog::info("catalogue", "sort order {} -> {}", s_order, i);
                  s_order = (size_t)i;
                  this->refresh();
              }));
@@ -624,6 +669,7 @@ void CatalogueTab::pick_filter()
     if (data)
         for (const library::Title& t : data->titles)
             if (t.id) games.push_back(t.id);
+    klog::debug("catalogue", "filter sheet over {} game(s)", games.size());
     filter_sheet::open(&s_filter, std::move(games), filter_sheet::States::Catalogue, {},
                        ui::guarded(this->alive, [this]() { this->refresh(); }));
 }
@@ -631,7 +677,10 @@ void CatalogueTab::pick_filter()
 void CatalogueTab::pick_section()
 {
     const auto data = this->shown_data;
-    if (!data) return;
+    if (!data) {
+        klog::debug("catalogue", "section picker: no catalogue loaded");
+        return;
+    }
     std::vector<std::string> labels = { "playshelf/library/section_all"_i18n };
     std::vector<std::string> ids = { "" };
     int                      selected = 0;
@@ -641,6 +690,7 @@ void CatalogueTab::pick_section()
         ids.push_back(sec.id);
     }
     ui::pick("playshelf/library/section"_i18n, labels, selected, ui::guarded(this->alive, [this, ids](int i) {
+                 klog::info("catalogue", "section {} chosen", i);
                  s_section = ids[(size_t)i];
                  this->refresh();
              }));
@@ -649,6 +699,7 @@ void CatalogueTab::pick_section()
 void CatalogueTab::pick_kind()
 {
     homebrew_kind::pick(s_homebrew, ui::guarded(this->alive, [this](bool on) {
+                            klog::info("catalogue", "kind chosen: {}", on ? "homebrew" : "games");
                             s_homebrew = on;
                             this->refresh();
                         }));
@@ -657,6 +708,7 @@ void CatalogueTab::pick_kind()
 void CatalogueTab::search()
 {
     ui::prompt_text("playshelf/library/search"_i18n, s_query, 64, ui::guarded(this->alive, [this](const std::string& q) {
+                        klog::info("catalogue", "search set: {} char(s)", q.size());
                         s_query = q;
                         this->refresh();
                     }));
@@ -666,6 +718,7 @@ void CatalogueTab::after_saved(const std::string& saved_id)
 {
     // Saved: shown (and read again, its catalogue forgotten); deleted: the
     // first one left.
+    klog::info("catalogue", "server saved or removed: {}", saved_id.empty() ? "removed" : "saved");
     s_server_id = saved_id;
     this->why_failed.clear();
     s_section.clear();

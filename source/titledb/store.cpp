@@ -2,6 +2,8 @@
 #include "titledb/store.hpp"
 
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <sys/stat.h>
@@ -12,6 +14,7 @@
 #include "titledb/list.hpp"
 #include "titledb/manifest.hpp"
 #include "util/json_util.hpp"
+#include "util/klog.hpp"
 #include "util/paths.hpp"
 #include "util/sha256.hpp"
 
@@ -52,28 +55,38 @@ bool fetch(const char* kind, const PackFile& p, const std::string& dir, const Ne
            const std::function<void(uint64_t)>& moved, std::string* why)
 {
     const std::string path = dir + "/" + file_name(kind, p);
-    if (size_of(path) == p.size) return true;
+    if (size_of(path) == p.size) {
+        klog::debug("titledb", "{} pack: already on disk ({} bytes)", kind, p.size);
+        return true;
+    }
+    const auto t0 = std::chrono::steady_clock::now();
     const std::string part = path + ".part";
     uint64_t          have = size_of(part);
     if (have >= p.size) {
         std::remove(part.c_str());
         have = 0;
     }
+    klog::info("titledb", "{} pack: fetching {} bytes from {} ({} already there)", kind, p.size, klog::url_label(p.url), have);
     std::string w;
     if (!net.file(p.url, part, p.size, have, moved, &w)) {
         if (why) *why = std::string(kind) + " pack: " + (w.empty() ? "not fetched" : w);
+        klog::warn("titledb", "{} pack: fetch failed after {} ms: {}", kind, (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(), w.empty() ? "not fetched" : w);
         return false;
     }
     if (size_of(part) != p.size || hash_of(part) != p.sha256) {
+        klog::warn("titledb", "{} pack: checksum or size differs from the manifest ({} of {} bytes), discarded", kind, size_of(part),
+                   p.size);
         std::remove(part.c_str());
         if (why) *why = std::string(kind) + " pack: its SHA-256 differs from the manifest's";
         return false;
     }
     std::remove(path.c_str());
     if (std::rename(part.c_str(), path.c_str()) != 0) {
+        klog::warn("titledb", "{} pack: rename failed (errno {})", kind, errno);
         if (why) *why = std::string(kind) + " pack: cannot be put in place";
         return false;
     }
+    klog::info("titledb", "{} pack: fetched and verified, {} bytes in {} ms", kind, p.size, (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
@@ -87,7 +100,9 @@ bool write_state(const std::string& dir, const State& st, std::string* why)
     j["icons"] = st.icons;
     j["count"] = st.count;
     j["list"] = st.list;
-    return paths::atomic_write(dir + "/state.json", j.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n", why);
+    const bool ok = paths::atomic_write(dir + "/state.json", j.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n", why);
+    klog::debug("titledb", "state written: ok={}, version {}, {} titles", ok, st.version.substr(0, 16), st.count);
+    return ok;
 }
 
 // A title list's source: its titles pack written from it, named after the
@@ -97,6 +112,7 @@ Outcome from_list(const std::string& url, const std::string& dir, const std::str
 {
     if (!paths::ensure_dir(dir)) {
         if (why) *why = "its folder cannot be made";
+        klog::warn("titledb", "list source: its folder cannot be made");
         return Outcome::Failed;
     }
     State next;
@@ -106,18 +122,23 @@ Outcome from_list(const std::string& url, const std::string& dir, const std::str
     next.list = true;
     next.count = entries.size();
     State now;
-    if (read_state(dir, &now) && now.version == next.version && now.titles == next.titles && size_of(dir + "/" + now.titles) > 0)
+    if (read_state(dir, &now) && now.version == next.version && now.titles == next.titles && size_of(dir + "/" + now.titles) > 0) {
+        klog::info("titledb", "list source: already current ({} titles)", entries.size());
         return Outcome::Current;
+    }
     std::string w;
     if (!paths::atomic_write(dir + "/" + next.titles, titles_pack_of(entries), &w)) {
         if (why) *why = "titles pack: " + w;
+        klog::warn("titledb", "list source: pack not written: {}", w);
         return Outcome::Failed;
     }
     if (!write_state(dir, next, &w)) {
         if (why) *why = "state: " + w;
+        klog::warn("titledb", "list source: state not written: {}", w);
         return Outcome::Failed;
     }
     prune(dir, true);
+    klog::info("titledb", "list source: updated, {} titles", entries.size());
     return Outcome::Updated;
 }
 }   // namespace
@@ -125,10 +146,20 @@ Outcome from_list(const std::string& url, const std::string& dir, const std::str
 bool read_state(const std::string& dir, State* out)
 {
     std::string text;
-    if (!paths::read_file(dir + "/state.json", text)) return false;
+    if (!paths::read_file(dir + "/state.json", text)) {
+        klog::verbose("titledb", "state: none in the source folder");
+        return false;
+    }
     nlohmann::json j;
-    if (!json_util::parse(text, &j) || !j.is_object()) return false;
-    if (json_util::integer_or(j, "schema", 1) != STATE_SCHEMA) return false;
+    if (!json_util::parse(text, &j) || !j.is_object()) {
+        klog::warn("titledb", "state: state.json unreadable ({} bytes)", text.size());
+        return false;
+    }
+    if (json_util::integer_or(j, "schema", 1) != STATE_SCHEMA) {
+        klog::warn("titledb", "state: schema {} not read (this build reads {})", json_util::integer_or(j, "schema", 1),
+                   (long long)STATE_SCHEMA);
+        return false;
+    }
     *out = {};
     out->url = json_util::string_at(j, "url");
     out->version = json_util::string_at(j, "version");
@@ -152,24 +183,30 @@ std::string source_dir(const std::string& root, const std::string& url)
 Outcome update(const std::string& url, const std::string& dir, const Net& net,
                const std::function<void(uint64_t, uint64_t)>& progress, std::string* why)
 {
+    const auto t0 = std::chrono::steady_clock::now();
+    klog::info("titledb", "update: source {}", klog::url_label(url));
     // The source to a file first: a title list is tens of MB, never held whole.
     if (!paths::ensure_dir(dir)) {
         if (why) *why = "its folder cannot be made";
+        klog::warn("titledb", "update: its folder cannot be made");
         return Outcome::Failed;
     }
     const std::string got = dir + "/source.part";
     std::string       w;
     const bool        fetched = net.save(url, got, MAX_TEXT, progress, &w);
     const uint64_t    got_size = size_of(got);
+    klog::debug("titledb", "update: source fetched={} {} bytes in {} ms", fetched, got_size, (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     std::string       text;
     if (!fetched || !got_size || (got_size <= MAX_MANIFEST && !paths::read_file(got, text))) {
         std::remove(got.c_str());
         if (why) *why = "manifest: " + (w.empty() ? "not fetched" : w);
+        klog::warn("titledb", "update: source not fetched: {}", w.empty() ? "not fetched" : w);
         return Outcome::Failed;
     }
     Manifest m;
     if (got_size > MAX_MANIFEST || !parse_manifest(text, url, &m, &w)) {
         // Not a manifest: a title list, perhaps, read as it streams.
+        klog::debug("titledb", "update: not a manifest ({}), trying a title list", got_size > MAX_MANIFEST ? "too large" : w);
         std::string            list_why;
         std::vector<ListEntry> entries;
         std::ifstream          in(got, std::ios::binary);
@@ -179,11 +216,13 @@ Outcome update(const std::string& url, const std::string& dir, const Net& net,
         std::remove(got.c_str());
         if (listed && !hash.empty()) return from_list(url, dir, hash.substr(0, 16), entries, why);
         if (why) *why = "manifest: " + (got_size > MAX_MANIFEST ? std::string("too large") : w);
+        klog::warn("titledb", "update: neither a manifest nor a title list ({})", list_why);
         return Outcome::Failed;
     }
     std::remove(got.c_str());
     if (!paths::ensure_dir(dir)) {
         if (why) *why = "its folder cannot be made";
+        klog::warn("titledb", "update: its folder cannot be made");
         return Outcome::Failed;
     }
     State next;
@@ -194,8 +233,11 @@ Outcome update(const std::string& url, const std::string& dir, const Net& net,
     State      now;
     const bool had = read_state(dir, &now);
     if (had && now.version == next.version && now.titles == next.titles && now.icons == next.icons &&
-        size_of(dir + "/" + now.titles) == m.titles.size && (!m.icons.known() || size_of(dir + "/" + now.icons) == m.icons.size))
+        size_of(dir + "/" + now.titles) == m.titles.size && (!m.icons.known() || size_of(dir + "/" + now.icons) == m.icons.size)) {
+        klog::info("titledb", "update: already current (version {})", m.version);
         return Outcome::Current;
+    }
+    klog::debug("titledb", "update: version {} -> {}", had ? now.version : std::string("none"), m.version);
 
     // What is left to fetch, and room for it.
     uint64_t total = 0;
@@ -204,8 +246,10 @@ Outcome update(const std::string& url, const std::string& dir, const Net& net,
             const uint64_t part = size_of(dir + "/" + file_name(kind, *p) + ".part");
             total += p->size - (part < p->size ? part : 0);
         }
+    klog::debug("titledb", "update: {} bytes to fetch", total);
     if (net.free_space && total && net.free_space() < total + (8u << 20)) {
         if (why) *why = "not enough free space";
+        klog::warn("titledb", "update: not enough free space for {} bytes", total);
         return Outcome::Failed;
     }
     uint64_t done = 0, base = 0;
@@ -222,6 +266,7 @@ Outcome update(const std::string& url, const std::string& dir, const Net& net,
     TitlePack t;
     if (!t.open(dir + "/" + next.titles, &w)) {
         if (why) *why = "titles pack: " + w;
+        klog::warn("titledb", "update: the fetched titles pack does not open: {}", w);
         std::remove((dir + "/" + next.titles).c_str());
         return Outcome::Failed;
     }
@@ -230,14 +275,17 @@ Outcome update(const std::string& url, const std::string& dir, const Net& net,
     IconPack icons;
     if (!next.icons.empty() && !icons.open(dir + "/" + next.icons, &w)) {
         if (why) *why = "icons pack: " + w;
+        klog::warn("titledb", "update: the fetched icons pack does not open: {}", w);
         std::remove((dir + "/" + next.icons).c_str());
         return Outcome::Failed;
     }
     if (!write_state(dir, next, &w)) {
         if (why) *why = "state: " + w;
+        klog::warn("titledb", "update: state not written: {}", w);
         return Outcome::Failed;
     }
     prune(dir, true);
+    klog::info("titledb", "update: done, version {}, {} titles in {} ms", next.version, next.count, (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return Outcome::Updated;
 }
 
@@ -249,6 +297,7 @@ void prune(const std::string& dir, bool parts)
         if (!name.ends_with(".pack") && !name.ends_with(".pack.part")) continue;
         if (name.ends_with(".pack.part") && !parts) continue;
         if (has && (name == s.titles || name == s.icons)) continue;
+        klog::debug("titledb", "prune: {} removed", name);
         std::remove((dir + "/" + name).c_str());
     }
 }
@@ -257,28 +306,40 @@ bool remove_source(const std::string& dir)
 {
     for (const std::string& name : paths::list_files(dir, ""))
         if (name[0] != '.') std::remove((dir + "/" + name).c_str());
-    return ::rmdir(dir.c_str()) == 0;
+    const bool gone = ::rmdir(dir.c_str()) == 0;
+    klog::info("titledb", "source folder removed: {}", gone);
+    return gone;
 }
 
 void Database::open(const std::vector<std::string>& dirs)
 {
+    const auto t0 = std::chrono::steady_clock::now();
     this->list.clear();
     this->skipped.clear();
     for (const std::string& dir : dirs) {
         Source s;
-        if (!read_state(dir, &s.state)) continue;
+        if (!read_state(dir, &s.state)) {
+            klog::debug("titledb", "database: a source folder has no readable state, passed");
+            continue;
+        }
         std::string why;
         s.titles = std::make_unique<TitlePack>();
         if (!s.titles->open(dir + "/" + s.state.titles, &why)) {
             this->skipped.push_back(s.state.url + ": " + why);
+            klog::warn("titledb", "database: source {} skipped: {}", klog::url_label(s.state.url), why);
             continue;
         }
         if (!s.state.icons.empty()) {
             s.icons = std::make_unique<IconPack>();
-            if (!s.icons->open(dir + "/" + s.state.icons, &why)) s.icons.reset();
+            if (!s.icons->open(dir + "/" + s.state.icons, &why)) {
+                klog::warn("titledb", "database: icons of {} dropped: {}", klog::url_label(s.state.url), why);
+                s.icons.reset();
+            }
         }
         this->list.push_back(std::move(s));
     }
+    klog::info("titledb", "database opened: {} of {} sources, {} skipped, {} ms", this->list.size(), dirs.size(),
+               this->skipped.size(), (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
 }
 
 std::optional<Title> Database::title(uint64_t id) const
@@ -300,6 +361,7 @@ std::vector<uint64_t> Database::released(uint32_t from, uint32_t to, size_t max)
     std::sort(out.begin(), out.end());
     out.erase(std::unique(out.begin(), out.end()), out.end());
     if (out.size() > max) out.resize(max);
+    klog::debug("titledb", "database released {}..{}: {} games from {} sources", from, to, out.size(), this->list.size());
     return out;
 }
 

@@ -5,11 +5,19 @@
 #include <utility>
 
 #include "install/bytes.hpp"
+#include "util/klog.hpp"
 
 namespace install
 {
 namespace
 {
+// A rejection, said once where it is made.
+std::unexpected<std::string> bad(const char* why)
+{
+    klog::debug("cnmt", "rejected: {}", why);
+    return fail(why);
+}
+
 constexpr size_t HEADER = 0x20, PACKAGED_INFO = 0x38, META_INFO = 0x10, DIGEST = 0x20;
 constexpr size_t INSTALL_HEADER = 8, INSTALL_INFO = 0x18;
 
@@ -71,7 +79,8 @@ std::vector<ContentInfo> ContentMeta::installable() const
 
 Parsed<ContentMeta> cnmt_parse(std::span<const uint8_t> data)
 {
-    if (data.size() < HEADER) return fail("content meta header cut short");
+    klog::verbose("cnmt", "parsing {} bytes of content meta", data.size());
+    if (data.size() < HEADER) return bad("content meta header cut short");
     ContentMeta m;
     m.title_id = le64(data.data());
     m.version = le32(data.data() + 8);
@@ -82,34 +91,43 @@ Parsed<ContentMeta> cnmt_parse(std::span<const uint8_t> data)
     m.required_download_system_version = le32(data.data() + 0x18);
 
     size_t at = HEADER;
-    if (data.size() - at < ext) return fail("extended header cut short");
+    if (data.size() - at < ext) return bad("extended header cut short");
     m.extended_header.assign(data.data() + at, data.data() + at + ext);
     at += ext;
-    if ((data.size() - at) / PACKAGED_INFO < contents) return fail("content infos cut short");
+    if ((data.size() - at) / PACKAGED_INFO < contents) return bad("content infos cut short");
     for (size_t i = 0; i < contents; i++, at += PACKAGED_INFO) {
         const uint8_t* p = data.data() + at;
         ContentInfo    c = get_info(p + 32);
         std::memcpy(c.hash.data(), p, 32);
         m.contents.push_back(c);
     }
-    if ((data.size() - at) / META_INFO < metas) return fail("content meta infos cut short");
+    if ((data.size() - at) / META_INFO < metas) return bad("content meta infos cut short");
     for (size_t i = 0; i < metas; i++, at += META_INFO) {
         const uint8_t* p = data.data() + at;
         m.metas.push_back(MetaInfo{le64(p), le32(p + 8), p[12], p[13]});
     }
     if (const auto ds = extended_data_size_at(m.type)) {
-        if (ext < *ds + 4) return fail("extended header too short for its type");
+        if (ext < *ds + 4) return bad("extended header too short for its type");
         const size_t extended = le32(m.extended_header.data() + *ds);
-        if (data.size() - at < extended) return fail("extended data cut short");
+        if (data.size() - at < extended) return bad("extended data cut short");
         m.extended_data.assign(data.data() + at, data.data() + at + extended);
         at += extended;
     }
-    if (data.size() - at < DIGEST) return fail("digest cut short");
+    if (data.size() - at < DIGEST) return bad("digest cut short");
+    klog::debug("cnmt", "meta {:016X} v{} type {}: {} contents, {} metas, ext header {} + data {}", m.title_id,
+                m.version, (int)std::to_underlying(m.type), m.contents.size(), m.metas.size(),
+                m.extended_header.size(), m.extended_data.size());
+    if (klog::enabled(session_log::VERBOSE))
+        for (const ContentInfo& c : m.contents)
+            klog::verbose("cnmt", "content {}: type {} size {}", content_id_hex(c.id),
+                          (int)std::to_underlying(c.type), c.size);
     return m;
 }
 
 std::vector<uint8_t> cnmt_serialize(const ContentMeta& meta, const std::array<uint8_t, 32>& digest)
 {
+    klog::verbose("cnmt", "serializing meta {:016X} v{}: {} contents", meta.title_id, meta.version,
+                  meta.contents.size());
     std::vector<uint8_t> out(HEADER + meta.extended_header.size() + meta.contents.size() * PACKAGED_INFO + meta.metas.size() * META_INFO +
                              meta.extended_data.size() + DIGEST);
     uint8_t* p = out.data();
@@ -147,6 +165,8 @@ std::vector<uint8_t> cnmt_install_record(const ContentMeta& meta, const ContentI
                                          bool ignore_required_system_version)
 {
     const std::vector<ContentInfo> contents = meta.installable();
+    klog::debug("cnmt", "install record for {:016X} v{}: {} of {} contents, ignore required version {}", meta.title_id,
+                meta.version, contents.size(), meta.contents.size(), ignore_required_system_version);
     std::vector<uint8_t>           out(INSTALL_HEADER + meta.extended_header.size() + (contents.size() + 1) * INSTALL_INFO +
                                        meta.metas.size() * META_INFO + meta.extended_data.size());
     uint8_t* p = out.data();
@@ -191,7 +211,10 @@ std::string content_id_hex(const ContentId& id)
 
 std::optional<ContentId> content_id_from_hex(const std::string& hex)
 {
-    if (hex.size() != 32) return std::nullopt;
+    if (hex.size() != 32) {
+        klog::verbose("cnmt", "content id of {} characters, expected 32", hex.size());
+        return std::nullopt;
+    }
     ContentId id{};
     for (size_t i = 0; i < 32; i++) {
         const char c = hex[i];
@@ -202,8 +225,10 @@ std::optional<ContentId> content_id_from_hex(const std::string& hex)
             v = c - 'a' + 10;
         else if (c >= 'A' && c <= 'F')
             v = c - 'A' + 10;
-        else
+        else {
+            klog::verbose("cnmt", "content id has a non-hex character at {}", i);
             return std::nullopt;
+        }
         id[i / 2] = (uint8_t)(i % 2 ? id[i / 2] | v : v << 4);
     }
     return id;

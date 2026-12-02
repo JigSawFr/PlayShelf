@@ -2,12 +2,14 @@
 #include "titledb/list.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <sstream>
 
 #include <aurore/extern/nlohmann/json.hpp>
 
 #include "titledb/pack.hpp"
+#include "util/klog.hpp"
 #include "util/number.hpp"
 
 namespace titledb
@@ -149,13 +151,16 @@ bool parse_title_list(const std::string& text, std::vector<ListEntry>* out, std:
 bool parse_title_list(std::istream& in, std::vector<ListEntry>* out, std::string* why)
 {
     out->clear();
+    const auto t0 = std::chrono::steady_clock::now();
     Reader     r(out);
     const bool ok = nlohmann::json::sax_parse(in, &r, nlohmann::json::input_format_t::json, false);
     if (!ok || !r.top_object) {
         if (why) *why = r.too_many ? "too many titles" : "not a title list";
+        klog::warn("titledb", "list: {} (after {} ms)", r.too_many ? "too many titles" : "not a title list", (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
         out->clear();
         return false;
     }
+    const size_t read = out->size();
     // By id, the last of an id kept.
     std::stable_sort(out->begin(), out->end(), [](const ListEntry& a, const ListEntry& b) { return a.id < b.id; });
     std::vector<ListEntry> unique;
@@ -167,13 +172,16 @@ bool parse_title_list(std::istream& in, std::vector<ListEntry>* out, std::string
     *out = std::move(unique);
     if (out->empty()) {
         if (why) *why = "no title in the list";
+        klog::warn("titledb", "list: no title in the list");
         return false;
     }
+    klog::debug("titledb", "list parsed: {} entries read, {} unique, {} ms", read, out->size(), (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
 std::string titles_pack_of(const std::vector<ListEntry>& entries)
 {
+    const auto t0 = std::chrono::steady_clock::now();
     std::string strings(1, '\0'), table;
     table.reserve(entries.size() * 48);
     // A string's offset, 0 for none.
@@ -209,6 +217,8 @@ std::string titles_pack_of(const std::vector<ListEntry>& entries)
     put32(&out, (uint32_t)entries.size());
     put32(&out, 0);
     put64(&out, 32 + (uint64_t)table.size());
+    klog::debug("titledb", "pack built from a list: {} entries, {} bytes of table, {} of strings, {} ms", entries.size(),
+                table.size(), strings.size(), (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return out + table + strings;
 }
 

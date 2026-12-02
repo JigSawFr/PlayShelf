@@ -7,6 +7,7 @@
 
 #include "app.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 
@@ -23,14 +24,17 @@ TabBase::TabBase(const std::string& xml_res, bool refreshes)
         this->screen.resize(this->screen.size() - 4);
     if (refreshes)
         this->registerAction("playshelf/hints/refresh"_i18n, aurore::BUTTON_X, [this](aurore::View*) {
+            klog::info("ui", "X: refresh of tab {}", this->screen);
             this->refresh();
             return true;
         });
+    klog::verbose("ui", "tab {} built, refreshes {}", this->screen, refreshes);
     if (auto* note = dynamic_cast<aurore::Label*>(this->getView("tab_ro_note"))) note->setSingleLine(false);
 }
 
 TabBase::~TabBase()
 {
+    klog::verbose("ui", "tab {} deleted", this->screen);
     if (s_shown == this) s_shown = nullptr;
 }
 
@@ -48,6 +52,7 @@ void TabBase::update_ro_note()
 void TabBase::willAppear(bool resetState)
 {
     aurore::Box::willAppear(resetState);
+    klog::info("ui", "tab {} shown (reset {}, first time {})", this->screen, resetState, !this->revealed);
     s_shown = this;
     for (aurore::View* v = this; v; v = v->hasParent() ? v->getParent() : nullptr)
         if (v->getId() == "main_tabs") s_main_screen = this->screen;
@@ -79,18 +84,30 @@ std::string TabBase::main_screen()
 
 void TabBase::refresh_shown()
 {
-    if (!s_shown) return;
+    if (!s_shown) {
+        klog::debug("ui", "refresh of the shown tab asked: none shown");
+        return;
+    }
+    klog::debug("ui", "refresh of the shown tab {}", s_shown->screen);
     s_shown->update_ro_note();
     s_shown->refresh();
 }
 
 void TabBase::enable_auto_refresh(int period_ms)
 {
+    klog::debug("ui", "tab {}: auto refresh every {} ms", this->screen, period_ms);
     this->auto_timer.setPeriod(period_ms);
     this->auto_timer.setCallback([this]() {
-        if (!app::in_focus()) return;
+        if (!app::in_focus()) {
+            klog::verbose("ui", "auto refresh of {} skipped: app not in focus", this->screen);
+            return;
+        }
         if (!this->shown()) return;   // replaced, waiting to be freed
-        if (!ui::on_top(this->getParentActivity())) return;
+        if (!ui::on_top(this->getParentActivity())) {
+            klog::verbose("ui", "auto refresh of {} skipped: a screen is over it", this->screen);
+            return;
+        }
+        klog::verbose("ui", "auto refresh of {}", this->screen);
         this->refresh();
     });
     this->auto_timer.start();

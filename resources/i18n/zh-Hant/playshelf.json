@@ -286,7 +286,6 @@
     },
     "tools": {
         "section_diag": "診斷",
-        "section_reports": "報告",
         "export": "匯出診斷報告",
         "export_note": "已儲存到 {}。請附在錯誤回報中。其中絕不包含序號。",
         "section_start": "開始使用",
@@ -344,7 +343,8 @@
             "full": "始終完整",
             "auto": "自動：電視上完整",
             "reduced": "減少動態效果"
-        }
+        },
+        "section_logs": "記錄檔"
     },
     "update": {
         "title": "有可用更新"
@@ -915,5 +915,36 @@
         "title": "Compress an installed game",
         "which": "Compress which game?",
         "with_update": ", with the installed update merged in"
+    },
+    "logs": {
+        "level": "記錄等級",
+        "level_values": {
+            "error": "錯誤",
+            "warn": "警告",
+            "info": "資訊",
+            "debug": "偵錯",
+            "verbose": "詳細"
+        },
+        "detail_values": {
+            "error": "僅失敗",
+            "warn": "失敗及出問題的步驟",
+            "info": "即時記錄發生的事（預設）",
+            "debug": "步驟及其耗時與代碼",
+            "verbose": "每次交換與每個值"
+        },
+        "max_kb": "記錄檔大小",
+        "size_kb": "{} KB",
+        "size_mb": "{} MB",
+        "keep_files": "保留的舊分段",
+        "files_n": "{}"
+    },
+    "journal": {
+        "title": "記錄",
+        "open": "開啟記錄",
+        "level": "等級",
+        "module": "模組",
+        "all_modules": "所有模組",
+        "empty": "此等級下沒有記錄。",
+        "count": "{} 行"
     }
 }

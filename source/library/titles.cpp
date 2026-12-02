@@ -3,7 +3,10 @@
 
 #include <algorithm>
 #include <format>
+#include <chrono>
 #include <map>
+
+#include "util/klog.hpp"
 
 namespace library
 {
@@ -79,6 +82,7 @@ long latest_update(const Title& t)
 
 std::vector<Title> group_titles(const Catalog& catalog)
 {
+    const auto                  t0 = std::chrono::steady_clock::now();
     std::vector<Title>          titles;
     std::map<uint64_t, size_t>  by_id;
     const auto& items = catalog.items;
@@ -118,12 +122,15 @@ std::vector<Title> group_titles(const Catalog& catalog)
         const Item& first = items[t.base >= 0 ? (size_t)t.base : !t.updates.empty() ? t.updates.front() : t.dlcs.front()];
         t.name = clean_name(first.name);
     }
+    klog::debug("library", "titles grouped: {} items -> {} titles in {} ms", items.size(), titles.size(),
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return titles;
 }
 
 std::vector<size_t> select_titles(const std::vector<Title>& titles, const std::string& query, Sort sort,
                                   const std::string& section, const Selection& selection)
 {
+    const auto          t0 = std::chrono::steady_clock::now();
     const std::string   q = fold(query);
     // A title id is looked for by 8 hex digits at least: fewer would match
     // most games ("0100…").
@@ -171,6 +178,9 @@ std::vector<size_t> select_titles(const std::vector<Title>& titles, const std::s
         }
         return names[a] < names[b];
     });
+    klog::debug("library", "titles selected: {} of {} (query {} chars, sort {}, section {}, state {}) in {} ms", out.size(),
+                titles.size(), q.size(), (int)sort, section.empty() ? "any" : "set", (int)f.state,
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return out;
 }
 
@@ -188,14 +198,20 @@ std::set<uint64_t> s_rebuilt;
 
 void set_rebuilt(std::set<uint64_t> base_ids)
 {
+    klog::debug("library", "rebuilt titles: {} -> {}", s_rebuilt.size(), base_ids.size());
     s_rebuilt = std::move(base_ids);
 }
 
 bool prune_rebuilt(std::set<uint64_t>& rebuilt, const std::map<uint64_t, uint32_t>& installed,
                    const std::set<uint64_t>& keep)
 {
-    if (installed.empty()) return false;
-    return std::erase_if(rebuilt, [&](uint64_t id) { return !installed.contains(id) && !keep.contains(id); }) > 0;
+    if (installed.empty()) {
+        klog::verbose("library", "rebuilt prune: nothing installed, kept as is ({})", rebuilt.size());
+        return false;
+    }
+    const size_t gone = std::erase_if(rebuilt, [&](uint64_t id) { return !installed.contains(id) && !keep.contains(id); });
+    if (gone > 0) klog::debug("library", "rebuilt prune: {} no longer installed, {} left", gone, rebuilt.size());
+    return gone > 0;
 }
 
 TitleState state_of(const Title& t, const Catalog& catalog, const std::map<uint64_t, uint32_t>& installed)

@@ -8,6 +8,7 @@
 #include <aurore/extern/nlohmann/json.hpp>
 
 #include "library/seen.hpp"
+#include "util/klog.hpp"
 
 namespace library
 {
@@ -49,6 +50,7 @@ bool TellBook::note(NewsKind kind, uint64_t id, uint32_t day)
     auto& told = this->of(kind);
     if (told.contains(id)) return false;
     if (told.size() >= MAX_GAMES) {
+        klog::debug("insights", "told book full ({}), oldest entry dropped", told.size());
         auto oldest = std::min_element(told.begin(), told.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
         told.erase(oldest);
     }
@@ -61,6 +63,8 @@ bool TellBook::forget_older(uint32_t today)
     bool changed = false;
     for (auto* told : { &this->told_new, &this->told_trend })
         changed |= std::erase_if(*told, [today](const auto& e) { return days_between(e.second, today) > (long)KEEP_DAYS; }) > 0;
+    klog::debug("insights", "told book pruned: changed={}, {} new, {} trend left", changed, this->told_new.size(),
+                this->told_trend.size());
     return changed;
 }
 
@@ -83,7 +87,10 @@ bool TellBook::from_json(const std::string& text)
     this->told_trend.clear();
     this->unknown.clear();
     nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object() || root.value("schema", 0) != SCHEMA) return false;
+    if (!root.is_object() || root.value("schema", 0) != SCHEMA) {
+        klog::warn("insights", "told book unreadable or of another schema ({} bytes)", text.size());
+        return false;
+    }
     for (NewsKind kind : { NewsKind::New, NewsKind::Trend }) {
         const auto list = root.find(key_of(kind));
         if (list == root.end() || !list->is_object()) continue;
@@ -100,6 +107,7 @@ bool TellBook::from_json(const std::string& text)
     root.erase("new");
     root.erase("trend");
     if (!root.empty()) this->unknown = root.dump();
+    klog::debug("insights", "told book read: {} new, {} trend", this->told_new.size(), this->told_trend.size());
     return true;
 }
 
@@ -117,7 +125,10 @@ std::vector<News> news_of(const ChangeBook& changes, const SignalBook& signals, 
 {
     std::vector<News> out;
     const uint32_t    day = changes.day_number();
-    if (!day) return out;
+    if (!day) {
+        klog::debug("insights", "news: no day in the changes, nothing to say");
+        return out;
+    }
     std::set<uint64_t> have, wish;
     for (uint64_t id : owned) have.insert(editions.game_of(id));
     for (uint64_t id : wished) wish.insert(editions.game_of(id));
@@ -171,6 +182,8 @@ std::vector<News> news_of(const ChangeBook& changes, const SignalBook& signals, 
     }
     std::stable_sort(risen.begin(), risen.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     for (size_t i = 0; i < risen.size() && i < max; i++) out.push_back(std::move(risen[i].second));
+    klog::debug("insights", "news: {} items (candidates {} new, {} trends; owned {}, wished {}, max {})", out.size(),
+                fresh.size(), risen.size(), owned.size(), wished.size(), max);
     return out;
 }
 

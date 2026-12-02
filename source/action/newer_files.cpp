@@ -12,6 +12,7 @@
 #include "library/news.hpp"
 #include "library/seen.hpp"
 #include "library/servers.hpp"
+#include "util/klog.hpp"
 #include "util/paths.hpp"
 
 namespace newer_files
@@ -43,8 +44,12 @@ std::vector<std::string> list()
     std::vector<std::string> out;
     for (const Reader& r : READERS) {
         std::string text;
-        if (paths::read_file(paths::data_dir() + "/" + r.name, text) && r.newer(text)) out.push_back(r.name);
+        const bool  read = paths::read_file(paths::data_dir() + "/" + r.name, text);
+        const bool  newer = read && r.newer(text);
+        klog::verbose("saves", "newer-file check {}: {}", r.name, !read ? "absent" : newer ? "newer schema" : "ok");
+        if (newer) out.push_back(r.name);
     }
+    klog::debug("saves", "newer-file check: {} of {} file(s) from a newer build", out.size(), std::size(READERS));
     return out;
 }
 
@@ -55,6 +60,7 @@ void notify()
         notices::clear("newer_files");
         return;
     }
+    klog::warn("saves", "{} data file(s) are from a newer build and left as they are", names.size());
     std::string joined;
     for (const std::string& n : names) joined += (joined.empty() ? "" : ", ") + n;
     notices::set("newer_files", notices::Level::Info, aurore::getStr("playshelf/notices/newer_files"),

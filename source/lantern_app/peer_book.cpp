@@ -6,6 +6,7 @@
 
 #include <aurore/extern/nlohmann/json.hpp>
 
+#include "util/klog.hpp"
 #include "util/paths.hpp"
 
 namespace lantern_app
@@ -29,10 +30,17 @@ bool PeerBook::load(const std::string& path)
     this->extra_.clear();
     this->newer = false;
     std::string text;
-    if (!paths::read_file(path, text)) return true;   // none yet
+    if (!paths::read_file(path, text)) {
+        klog::debug("peer", "book: none yet");
+        return true;   // none yet
+    }
     const auto doc = nlohmann::json::parse(text, nullptr, false);
-    if (!doc.is_object() || !doc.contains("schema") || !doc["schema"].is_number_integer()) return false;
+    if (!doc.is_object() || !doc.contains("schema") || !doc["schema"].is_number_integer()) {
+        klog::warn("peer", "book: unreadable ({} bytes)", text.size());
+        return false;
+    }
     if (doc["schema"].get<int>() > SCHEMA) {
+        klog::warn("peer", "book: schema {} is newer than {}, left alone", doc["schema"].get<int>(), SCHEMA);
         this->newer = true;
         return true;
     }
@@ -55,13 +63,18 @@ bool PeerBook::load(const std::string& path)
             f.size   = h.value("size", uint64_t(0));
             f.path   = h.value("path", std::string());
             if (hex64(f.sha256) && !f.path.empty() && f.path[0] == '/') this->held_.push_back(std::move(f));
+            else klog::verbose("peer", "book: held entry dropped (bad hash or path)");
         }
+    klog::debug("peer", "book: loaded {} servers, {} held files", this->servers_.size(), this->held_.size());
     return true;
 }
 
 bool PeerBook::save(const std::string& path) const
 {
-    if (this->newer) return false;   // never over a newer schema
+    if (this->newer) {
+        klog::warn("peer", "book: save refused, the file is from a newer schema");
+        return false;   // never over a newer schema
+    }
     nlohmann::json doc = nlohmann::json::parse(this->extra_.empty() ? "{}" : this->extra_, nullptr, false);
     if (!doc.is_object()) doc = nlohmann::json::object();
     doc["schema"]  = SCHEMA;
@@ -70,26 +83,47 @@ bool PeerBook::save(const std::string& path) const
     nlohmann::json held = nlohmann::json::array();
     for (const HeldFile& f : this->held_) held.push_back({ { "sha256", f.sha256 }, { "size", f.size }, { "path", f.path } });
     doc["held"] = held;
-    return paths::atomic_write(path, doc.dump(1));
+    const bool ok = paths::atomic_write(path, doc.dump(1));
+    if (ok) klog::debug("peer", "book: saved {} servers, {} held files", this->servers_.size(), this->held_.size());
+    else klog::warn("peer", "book: save failed");
+    return ok;
 }
 
 void PeerBook::set_server(const std::string& server_uid, const std::string& key_hex)
 {
-    if (!hex64(key_hex) || server_uid.empty()) return;
-    if (this->servers_.size() < MAX_SERVERS || this->servers_.count(server_uid)) this->servers_[server_uid] = key_hex;
+    if (!hex64(key_hex) || server_uid.empty()) {
+        klog::debug("peer", "book: server key ignored (bad key or empty uid)");
+        return;
+    }
+    if (this->servers_.size() < MAX_SERVERS || this->servers_.count(server_uid)) {
+        this->servers_[server_uid] = key_hex;
+        klog::debug("peer", "book: server key set ({} known)", this->servers_.size());
+    } else {
+        klog::warn("peer", "book: server key dropped, {} servers is the limit", MAX_SERVERS);
+    }
 }
 
 void PeerBook::hold(const HeldFile& file)
 {
-    if (!hex64(file.sha256) || file.path.empty() || file.path[0] != '/') return;
+    if (!hex64(file.sha256) || file.path.empty() || file.path[0] != '/') {
+        klog::debug("peer", "book: hold ignored (bad hash or path)");
+        return;
+    }
     this->release(file.path);
-    if (this->held_.size() < MAX_HELD) this->held_.push_back(file);
+    if (this->held_.size() < MAX_HELD) {
+        this->held_.push_back(file);
+        klog::debug("peer", "book: holding {} bytes ({} files held)", file.size, this->held_.size());
+    } else {
+        klog::warn("peer", "book: hold dropped, {} files is the limit", MAX_HELD);
+    }
 }
 
 void PeerBook::release(const std::string& path)
 {
+    const size_t before = this->held_.size();
     this->held_.erase(std::remove_if(this->held_.begin(), this->held_.end(), [&](const HeldFile& f) { return f.path == path; }),
                       this->held_.end());
+    if (this->held_.size() != before) klog::debug("peer", "book: released {} file(s), {} held", before - this->held_.size(), this->held_.size());
 }
 
 const HeldFile* PeerBook::find(const std::string& sha256) const

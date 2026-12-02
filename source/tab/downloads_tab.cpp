@@ -17,6 +17,7 @@
 #include "titledb/nlib.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 #include "util/title_id.hpp"
 #include "view/banner_card.hpp"
 #include "view/cover_placeholder.hpp"
@@ -70,11 +71,15 @@ std::string space_hint(const download::Job& j)
 {
     const auto                  games = installed_flow::games();
     const installed_flow::Space space = installed_flow::space();
-    if (!games || !space.known) return "";
+    if (!games || !space.known) {
+        klog::debug("downloads", "space hint: games or space unknown");
+        return "";
+    }
     const uint64_t whole = j.total ? j.total : j.size;
     if (whole == 0) return "";
     const uint64_t missing = space_logic::shortfall(space.free, whole > j.done ? whole - j.done : whole);
     if (missing == 0) return "";
+    klog::debug("downloads", "space hint: {} byte(s) missing of {} free", missing, space.free);
     std::vector<space_logic::Candidate> candidates;
     std::vector<const installed_flow::Game*> shown;
     for (const installed_flow::Game& g : *games) {
@@ -89,6 +94,8 @@ std::string space_hint(const download::Job& j)
         shown.push_back(&g);
     }
     const space_logic::Plan plan = space_logic::plan(missing, candidates);
+    klog::debug("downloads", "space hint: {} candidate(s), plan of {} game(s), enough {}", candidates.size(), plan.picks.size(),
+                plan.enough);
     if (!plan.enough) return "";
     constexpr size_t MAX_NAMED = 5;
     std::string      names;
@@ -110,14 +117,17 @@ DownloadsTab::DownloadsTab()
     empty.title->setText("playshelf/downloads/empty_title"_i18n);
     empty.text->setText("playshelf/downloads/empty_text"_i18n);
     empty_box->addView(empty.box);
+    klog::debug("downloads", "downloads tab built");
 
     this->listener = download_flow::listen(ui::guarded(this->alive, [this]() {
+        klog::verbose("downloads", "queue changed, tab shown {}", this->shown());
         if (this->shown()) this->update();
     }));
 }
 
 DownloadsTab::~DownloadsTab()
 {
+    klog::debug("downloads", "downloads tab deleted");
     download_flow::unlisten(this->listener);
 }
 
@@ -142,16 +152,19 @@ void DownloadsTab::set_hints()
                             });
     aurore::View* root = this;
     const std::string x_hint = any_active ? "playshelf/downloads/pause_all"_i18n : any_paused ? "playshelf/downloads/resume_all"_i18n : "";
+    klog::verbose("downloads", "hints: {} job(s), active {}, paused {}, done {}", jobs.size(), any_active, any_paused, any_done);
     root->registerAction(x_hint, aurore::BUTTON_X, [](aurore::View*) {
                              const auto& all = download_flow::jobs();
                              const bool  active = std::any_of(all.begin(), all.end(), [](const download::Job& j) {
                                  return j.state == download::State::Waiting || j.state == download::State::Running;
                              });
+                             klog::info("downloads", "X: {}", active ? "pause all" : "resume all");
                              if (active) download_flow::pause_all();
                              else download_flow::resume_all();
                              return true;
                          }, x_hint.empty());
     root->registerAction("playshelf/downloads/clear"_i18n, aurore::BUTTON_Y, [](aurore::View*) {
+        klog::info("downloads", "Y: clear finished downloads");
         download_flow::clear_finished();
         return true;
     }, !any_done);
@@ -168,6 +181,7 @@ void DownloadsTab::update()
         for (size_t k = 0; same && k < groups[i].jobs.size(); k++) same = jobs[groups[i].jobs[k]].id == this->rows[i].ids[k];
     }
     if (!same) {
+        klog::debug("downloads", "list rebuilt: {} job(s) in {} game(s), was {} row(s)", jobs.size(), groups.size(), this->rows.size());
         // The focus moves off the cards first (to the rail): they are made
         // again, and it comes back to the first one.
         bool on_cards = false;
@@ -233,6 +247,7 @@ void DownloadsTab::update()
             r.card->addView(text);
             const std::vector<std::string> ids = r.ids;
             r.card->registerClickAction([this, ids](aurore::View*) {
+                klog::info("downloads", "A: download of {} package(s) chosen", ids.size());
                 this->open_game(ids);
                 return true;
             });
@@ -279,7 +294,10 @@ void DownloadsTab::fill(Row& row)
                 g.jobs.push_back(i);
                 size += jobs[i].size;
             }
-    if (g.jobs.empty()) return;
+    if (g.jobs.empty()) {
+        klog::verbose("downloads", "row skipped: its jobs are gone");
+        return;
+    }
     const download_flow::Live live = download_flow::live();
     row.timeline->set(download::timeline(g, jobs, live.id, live.done, live.total));
 
@@ -342,7 +360,11 @@ void DownloadsTab::open_game(const std::vector<std::string>& ids)
     std::vector<const download::Job*> pkgs;
     for (const std::string& job_id : ids)
         if (const download::Job* j = job_of(job_id)) pkgs.push_back(j);
-    if (pkgs.empty()) return;
+    if (pkgs.empty()) {
+        klog::debug("downloads", "game menu: no job left");
+        return;
+    }
+    klog::debug("downloads", "game menu: {} package(s)", pkgs.size());
     if (pkgs.size() == 1) {
         this->open_job(pkgs[0]->id);
         return;
@@ -357,10 +379,12 @@ void DownloadsTab::open_game(const std::vector<std::string>& ids)
     }
     if (active)
         choices.emplace_back("playshelf/downloads/pause_game"_i18n, [ids]() {
+            klog::info("downloads", "action: pause a game's {} package(s)", ids.size());
             for (const std::string& job_id : ids) download_flow::pause(job_id);
         }, "pause");
     if (stopped)
         choices.emplace_back("playshelf/downloads/resume_game"_i18n, [ids]() {
+            klog::info("downloads", "action: resume a game's {} package(s)", ids.size());
             for (const std::string& job_id : ids) download_flow::resume(job_id);
         }, "download");
     // Each package, its state at the end; A: its own actions.
@@ -385,8 +409,10 @@ void DownloadsTab::open_game(const std::vector<std::string>& ids)
     }
     const std::string game = pkgs[0]->game.empty() ? pkgs[0]->name : pkgs[0]->game;
     choices.emplace_back("playshelf/downloads/remove_game"_i18n, [ids, game]() {
+        klog::info("downloads", "action: remove a game's {} package(s)", ids.size());
         ui::confirm_danger(aurore::getStr("playshelf/downloads/remove_game_body", game), "playshelf/downloads/remove"_i18n,
                            [ids]() {
+                               klog::info("downloads", "removal confirmed: {} package(s)", ids.size());
                                for (const std::string& job_id : ids) download_flow::cancel(job_id);
                            });
     }, "trash", "", "", Choice::Tone::DANGER);
@@ -398,29 +424,46 @@ void DownloadsTab::open_game(const std::vector<std::string>& ids)
 void DownloadsTab::open_job(const std::string& job_id)
 {
     const download::Job* j = job_of(job_id);
-    if (!j) return;
+    if (!j) {
+        klog::debug("downloads", "package menu: job gone");
+        return;
+    }
+    klog::debug("downloads", "package menu: state {}, size {}, done {}", (int)j->state, j->size, j->done);
     using Choice = ui::Choice;
     std::vector<Choice> choices;
     switch (j->state) {
     case download::State::Waiting:
     case download::State::Running:
-        choices.emplace_back("playshelf/downloads/pause"_i18n, [job_id]() { download_flow::pause(job_id); }, "pause");
+        choices.emplace_back("playshelf/downloads/pause"_i18n, [job_id]() {
+            klog::info("downloads", "action: pause");
+            download_flow::pause(job_id);
+        }, "pause");
         break;
     case download::State::Paused:
-        choices.emplace_back("playshelf/downloads/resume"_i18n, [job_id]() { download_flow::resume(job_id); }, "download");
+        choices.emplace_back("playshelf/downloads/resume"_i18n, [job_id]() {
+            klog::info("downloads", "action: resume");
+            download_flow::resume(job_id);
+        }, "download");
         break;
     case download::State::Failed:
         for (download::Remedy r : download_flow::remedies(*j)) switch (r) {
             case download::Remedy::Retry:
                 choices.emplace_back(download_flow::retry_in(*j) >= 0 ? "playshelf/downloads/retry_now"_i18n : "playshelf/downloads/retry"_i18n,
-                                     [job_id]() { download_flow::resume(job_id); }, "refresh");
+                                     [job_id]() {
+                                         klog::info("downloads", "action: retry");
+                                         download_flow::resume(job_id);
+                                     }, "refresh");
                 break;
             case download::Remedy::OtherAddress:
-                choices.emplace_back("playshelf/downloads/other_address"_i18n, [job_id]() { download_flow::use_other_address(job_id); },
+                choices.emplace_back("playshelf/downloads/other_address"_i18n, [job_id]() {
+                                         klog::info("downloads", "action: other address");
+                                         download_flow::use_other_address(job_id);
+                                     },
                                      "globe");
                 break;
             case download::Remedy::EditServer:
                 choices.emplace_back("playshelf/downloads/edit_server"_i18n, [job_id]() {
+                    klog::info("downloads", "action: edit the server");
                     const download::Job* job = job_of(job_id);
                     const auto           s = job ? download_flow::server_of(*job) : std::nullopt;
                     // Saved: the job tried again with what changed.
@@ -430,16 +473,23 @@ void DownloadsTab::open_job(const std::string& job_id)
                 }, "server");
                 break;
             case download::Remedy::FindAgain:
-                choices.emplace_back("playshelf/downloads/find_again"_i18n, [job_id]() { download_flow::find_again(job_id); }, "eye");
+                choices.emplace_back("playshelf/downloads/find_again"_i18n, [job_id]() {
+                    klog::info("downloads", "action: find again");
+                    download_flow::find_again(job_id);
+                }, "eye");
                 break;
             case download::Remedy::InternalMemory:
                 choices.emplace_back("playshelf/downloads/internal_memory"_i18n, [job_id]() {
+                    klog::info("downloads", "action: install in the internal memory");
                     ui::confirm("playshelf/downloads/internal_body"_i18n, "playshelf/downloads/internal_go"_i18n,
                                 [job_id]() { download_flow::install_internal(job_id); });
                 }, "folder");
                 break;
             case download::Remedy::InstallAnyway:
-                choices.emplace_back("playshelf/downloads/install_anyway"_i18n, [job_id]() { download_flow::accept_unsigned(job_id); },
+                choices.emplace_back("playshelf/downloads/install_anyway"_i18n, [job_id]() {
+                                         klog::warn("downloads", "action: install anyway, unsigned content accepted");
+                                         download_flow::accept_unsigned(job_id);
+                                     },
                                      "alert", "", "", Choice::Tone::WARN);
                 break;
             }
@@ -451,6 +501,7 @@ void DownloadsTab::open_job(const std::string& job_id)
     const std::string name = j->name;
     choices.emplace_back(done ? "playshelf/downloads/forget"_i18n : "playshelf/downloads/remove"_i18n,
                          [job_id, name, done]() {
+                             klog::info("downloads", "action: {}", done ? "forget" : "remove");
                              if (done) {
                                  download_flow::cancel(job_id);
                                  return;

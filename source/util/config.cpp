@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JigSawFr, (C) 2026 Taylor.  GPLv3-or-later (see LICENSE).
 #include "util/config.hpp"
+#include "util/klog.hpp"
 
 #include <aurore/extern/nlohmann/json.hpp>
 #include <algorithm>
@@ -116,6 +117,13 @@ void sanitize(Config& c)
     keep_ok = false;
     for (int k : LOGS_KEEP_MB) keep_ok |= c.logs_keep_mb == k;
     if (!keep_ok) c.logs_keep_mb = 0;
+    one_of(c.log_level, { "error", "warn", "info", "debug", "verbose" }, "info");
+    keep_ok = false;
+    for (int k : LOG_MAX_KB) keep_ok |= c.log_max_kb == k;
+    if (!keep_ok) c.log_max_kb = 512;
+    keep_ok = false;
+    for (int k : LOG_KEEP_FILES) keep_ok |= c.log_keep_files == k;
+    if (!keep_ok) c.log_keep_files = 3;
     if (c.connections < 1 || c.connections > 8) c.connections = 4;
     if (c.prefetch < 0 || c.prefetch > 2) c.prefetch = 0;
     if (c.compress_threads < 1 || c.compress_threads > 4) c.compress_threads = 1;
@@ -153,6 +161,8 @@ static void damaged()
 {
     s_config = Config{};
     s_loaded = paths::put_aside(paths::config_file()) ? Loaded::PutAside : Loaded::Stuck;
+    klog::warn("config", "config.json is not readable as settings: defaults used, file {}",
+               s_loaded == Loaded::PutAside ? "put aside as .bad" : "left in place and never written (could not be moved)");
 }
 
 static void load_shared()
@@ -160,8 +170,10 @@ static void load_shared()
     std::string text;
     if (!paths::read_file(paths::config_file(), text)) {
         if (paths::exists_or_pending(paths::config_file())) damaged();   // missing: a first run, silently
+        else klog::debug("config", "no config.json: a first run, defaults used");
         return;
     }
+    klog::verbose("config", "config.json read, {} byte(s)", text.size());
     const nlohmann::json j = parse_object(text);
     if (j.is_null()) {
         damaged();
@@ -201,6 +213,9 @@ static void load_shared()
     read_int(j, "logs_keep", c.logs_keep);
     read_int(j, "logs_keep_days", c.logs_keep_days);
     read_int(j, "logs_keep_mb", c.logs_keep_mb);
+    read_string(j, "log_level", c.log_level);
+    read_int(j, "log_max_kb", c.log_max_kb);
+    read_int(j, "log_keep_files", c.log_keep_files);
     read_bool(j, "intro", c.intro);
     read_bool(j, "redraw_on_demand", c.redraw_on_demand);
     read_string(j, "dev_builds_order", c.dev_builds_order);
@@ -234,17 +249,25 @@ void load()
     s_file = nlohmann::json::object();
     load_shared();
     sanitize(s_config);
+    klog::debug("config", "loaded: state {}, {} key(s) kept from the file that this build does not know", (int)s_loaded,
+                s_file.size());
 }
 
 bool write(const Snapshot& snap)
 {
-    return paths::atomic_write(paths::config_file(), snap.shared);
+    const bool ok = paths::atomic_write(paths::config_file(), snap.shared);
+    if (ok) klog::debug("config", "config.json written, {} byte(s)", snap.shared.size());
+    else klog::warn("config", "config.json not written ({} byte(s)): the SD card refused", snap.shared.size());
+    return ok;
 }
 
 bool snapshot(Snapshot& snap)
 {
     // It would overwrite the unreadable file, or a newer build's.
-    if (s_loaded == Loaded::Stuck || s_loaded == Loaded::Newer) return false;
+    if (s_loaded == Loaded::Stuck || s_loaded == Loaded::Newer) {
+        klog::debug("config", "nothing saved: the file on the SD card must stay as it is (state {})", (int)s_loaded);
+        return false;
+    }
     const auto dump = [](const nlohmann::json& j) {
         return j.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n";
     };
@@ -273,6 +296,9 @@ bool snapshot(Snapshot& snap)
     j["logs_keep"]       = s_config.logs_keep;
     j["logs_keep_days"]  = s_config.logs_keep_days;
     j["logs_keep_mb"]    = s_config.logs_keep_mb;
+    j["log_level"]       = s_config.log_level;
+    j["log_max_kb"]      = s_config.log_max_kb;
+    j["log_keep_files"]  = s_config.log_keep_files;
     j["intro"]           = s_config.intro;
     j["redraw_on_demand"] = s_config.redraw_on_demand;
     j["dev_builds_order"] = s_config.dev_builds_order;

@@ -5,15 +5,24 @@
 #include <string.h>
 #include <switch.h>
 
+#include "bl_trace.h"
+
 #define MOUNT_NAME "pssave"
 
 int core_save_users(CoreSaveUser *out, int max)
 {
-    if (R_FAILED(accountInitialize(AccountServiceType_Application))) return -1;
+    const Result ri = accountInitialize(AccountServiceType_Application);
+    if (R_FAILED(ri)) {
+        BL_TRACE(BL_LOG_WARN, "core", "account service open failed: 0x%08X", (unsigned)ri);
+        return -1;
+    }
+    BL_TRACE(BL_LOG_DEBUG, "core", "account service opened");
     AccountUid uids[ACC_USER_LIST_SIZE];
     s32        total = 0;
     int        n = -1;
-    if (R_SUCCEEDED(accountListAllUsers(uids, ACC_USER_LIST_SIZE, &total))) {
+    const Result rl = accountListAllUsers(uids, ACC_USER_LIST_SIZE, &total);
+    BL_TRACE(BL_LOG_DEBUG, "core", "account list rc=0x%08X total=%d", (unsigned)rl, (int)total);
+    if (R_SUCCEEDED(rl)) {
         n = 0;
         for (s32 i = 0; i < total && n < max; i++) {
             if (!accountUidIsValid(&uids[i])) continue;
@@ -36,6 +45,7 @@ int core_save_users(CoreSaveUser *out, int max)
         }
     }
     accountExit();
+    BL_TRACE(BL_LOG_DEBUG, "core", "account service closed, %d users", n);
     return n;
 }
 
@@ -57,13 +67,20 @@ int core_save_titles(const CoreSaveUser *user, u64 *out, int max)
                               : shared == CORE_SAVE_BCAT   ? FsSaveDataType_Bcat
                                                            : FsSaveDataType_Account;
     FsSaveDataInfoReader reader;
-    if (R_FAILED(fsOpenSaveDataInfoReader(&reader, FsSaveDataSpaceId_User))) return -1;
+    const Result ro = fsOpenSaveDataInfoReader(&reader, FsSaveDataSpaceId_User);
+    if (R_FAILED(ro)) {
+        BL_TRACE(BL_LOG_WARN, "core", "save info reader open failed: 0x%08X", (unsigned)ro);
+        return -1;
+    }
+    BL_TRACE(BL_LOG_DEBUG, "core", "listing saves, kind=%d", shared);
     int  n = 0;
     bool failed = false;
     for (;;) {
         FsSaveDataInfo info[32];
         s64            got = 0;
-        if (R_FAILED(fsSaveDataInfoReaderRead(&reader, info, 32, &got))) {
+        const Result rr = fsSaveDataInfoReaderRead(&reader, info, 32, &got);
+        if (R_FAILED(rr)) {
+            BL_TRACE(BL_LOG_WARN, "core", "save info read failed: 0x%08X", (unsigned)rr);
             failed = true;
             break;
         }
@@ -77,6 +94,7 @@ int core_save_titles(const CoreSaveUser *user, u64 *out, int max)
         }
     }
     fsSaveDataInfoReaderClose(&reader);
+    BL_TRACE(BL_LOG_DEBUG, "core", "save titles: %d found, failed=%d", n, (int)failed);
     return failed && n == 0 ? -1 : n;
 }
 
@@ -84,7 +102,10 @@ int core_save_titles(const CoreSaveUser *user, u64 *out, int max)
 static Result mount_shared(int shared, u64 app_id, bool writable, char *root, size_t root_size)
 {
     // The system manages the data it downloaded for a game: it is read, never written.
-    if (shared == CORE_SAVE_BCAT && writable) return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    if (shared == CORE_SAVE_BCAT && writable) {
+        BL_TRACE(BL_LOG_WARN, "core", "refusing writable mount of BCAT data for %016llX", (unsigned long long)app_id);
+        return MAKERESULT(Module_Libnx, LibnxError_BadInput);
+    }
     FsSaveDataAttribute attr;
     memset(&attr, 0, sizeof(attr));
     attr.application_id = app_id;
@@ -92,8 +113,11 @@ static Result mount_shared(int shared, u64 app_id, bool writable, char *root, si
     FsFileSystem fs;
     Result       rc = writable ? fsOpenSaveDataFileSystem(&fs, FsSaveDataSpaceId_User, &attr)
                                : fsOpenReadOnlySaveDataFileSystem(&fs, FsSaveDataSpaceId_User, &attr);
+    BL_TRACE(BL_LOG_DEBUG, "core", "open shared save %016llX kind=%d writable=%d rc=0x%08X", (unsigned long long)app_id,
+             shared, (int)writable, (unsigned)rc);
     if (R_FAILED(rc)) return rc;
     if (fsdevMountDevice(MOUNT_NAME, fs) < 0) {
+        BL_TRACE(BL_LOG_WARN, "core", "mounting shared save %016llX failed", (unsigned long long)app_id);
         fsFsClose(&fs);
         return MAKERESULT(Module_Libnx, LibnxError_OutOfMemory);
     }
@@ -109,16 +133,23 @@ Result core_save_mount(const CoreSaveUser *user, u64 app_id, bool writable, char
     uid.uid[1] = user->uid[1];
     const Result rc = writable ? fsdevMountSaveData(MOUNT_NAME, app_id, uid)
                                : fsdevMountSaveDataReadOnly(MOUNT_NAME, app_id, uid);
+    BL_TRACE(BL_LOG_DEBUG, "core", "mount save %016llX writable=%d rc=0x%08X", (unsigned long long)app_id,
+             (int)writable, (unsigned)rc);
     if (R_SUCCEEDED(rc)) snprintf(root, root_size, "%s:/", MOUNT_NAME);
+    else BL_TRACE(BL_LOG_WARN, "core", "save %016llX mount failed: 0x%08X", (unsigned long long)app_id, (unsigned)rc);
     return rc;
 }
 
 Result core_save_commit(void)
 {
-    return fsdevCommitDevice(MOUNT_NAME);
+    const Result rc = fsdevCommitDevice(MOUNT_NAME);
+    BL_TRACE(BL_LOG_DEBUG, "core", "save commit rc=0x%08X", (unsigned)rc);
+    if (R_FAILED(rc)) BL_TRACE(BL_LOG_WARN, "core", "save commit failed: 0x%08X", (unsigned)rc);
+    return rc;
 }
 
 void core_save_unmount(void)
 {
     fsdevUnmountDevice(MOUNT_NAME);
+    BL_TRACE(BL_LOG_DEBUG, "core", "save unmounted");
 }

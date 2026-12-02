@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "install/aes.hpp"
+#include "util/klog.hpp"
 #include "install/bytes.hpp"
 #include "install/pfs.hpp"
 #include "install/rsa.hpp"
@@ -13,6 +14,13 @@ namespace install
 {
 namespace
 {
+// A rejection, said once where it is made.
+std::unexpected<std::string> bad(const char* why)
+{
+    klog::debug("nca", "rejected: {}", why);
+    return fail(why);
+}
+
 constexpr uint32_t MAGIC_NCA3 = 0x3341434e;   // "NCA3"
 
 // Nintendo's fixed public key for an NCA header's first signature, key
@@ -67,7 +75,8 @@ void nca_header_crypt(uint8_t header[NCA_HEADER], const uint8_t header_key[32], 
 
 Parsed<NcaHeader> nca_parse_header(const uint8_t* d, uint64_t nca_size)
 {
-    if (le32(d + 0x200) != MAGIC_NCA3) return fail("not an NCA3 header (or the wrong header key)");
+    klog::verbose("nca", "parsing header, content size {}", nca_size);
+    if (le32(d + 0x200) != MAGIC_NCA3) return bad("not an NCA3 header (or the wrong header key)");
     NcaHeader h;
     h.distribution = d[0x204];
     h.content_type = d[0x205];
@@ -79,10 +88,13 @@ Parsed<NcaHeader> nca_parse_header(const uint8_t* d, uint64_t nca_size)
     h.signature_key_generation = d[0x221];
     std::memcpy(h.rights_id.data(), d + 0x230, 16);
     std::memcpy(h.key_area.data(), d + 0x300, 0x40);
-    if (h.distribution > 1) return fail("unknown distribution type");
-    if (h.key_area_index > 2) return fail("unknown key area index");
-    if (h.size < NCA_HEADER) return fail("content smaller than its header");
-    if (nca_size && h.size != nca_size) return fail("content size differs from its file's");
+    klog::verbose("nca", "header: type {} dist {} keygen {} area {} size {} program {:016X} sdk 0x{:08X}",
+                  h.content_type, h.distribution, h.key_generation, h.key_area_index, h.size, h.program_id,
+                  h.sdk_version);
+    if (h.distribution > 1) return bad("unknown distribution type");
+    if (h.key_area_index > 2) return bad("unknown key area index");
+    if (h.size < NCA_HEADER) return bad("content smaller than its header");
+    if (nca_size && h.size != nca_size) return bad("content size differs from its file's");
     for (int i = 0; i < 4; i++) {
         const uint8_t* e = d + 0x240 + 0x10 * i;
         const uint32_t start = le32(e), end = le32(e + 4);
@@ -92,16 +104,18 @@ Parsed<NcaHeader> nca_parse_header(const uint8_t* d, uint64_t nca_size)
         s.start = (uint64_t)start * NCA_MEDIA;
         s.end = (uint64_t)end * NCA_MEDIA;
         if (s.end < s.start || s.start < NCA_HEADER || s.end > h.size)
-            return fail("a section out of the content's bounds");
+            return bad("a section out of the content's bounds");
         std::memcpy(s.fs_header.data(), d + 0x400 + 0x200 * i, 0x200);
         Sha256 sha;
         sha.update(s.fs_header);
         if (std::memcmp(sha.digest().data(), d + 0x280 + 0x20 * i, 32) != 0)
-            return fail("a section's fs header does not match its hash");
+            return bad("a section's fs header does not match its hash");
         s.fs_type = s.fs_header[2];
         s.hash_type = s.fs_header[3];
         s.encryption = (NcaEncryption)s.fs_header[4];
         s.ctr = le64(s.fs_header.data() + 0x140);
+        klog::verbose("nca", "section {}: {}..{} fs {} hash {} enc {}", i, s.start, s.end, s.fs_type, s.hash_type,
+                      (int)s.encryption);
     }
     return h;
 }
@@ -113,8 +127,13 @@ bool nca_signature_valid_with(const uint8_t header[NCA_HEADER], const uint8_t mo
 
 NcaSignature nca_check_signature(const uint8_t header[NCA_HEADER])
 {
-    if (header[0x221] != 0) return NcaSignature::UnknownKey;
-    return nca_signature_valid_with(header, FIXED_MODULUS_0) ? NcaSignature::Valid : NcaSignature::Invalid;
+    if (header[0x221] != 0) {
+        klog::debug("nca", "signature: key generation {} has no known modulus", header[0x221]);
+        return NcaSignature::UnknownKey;
+    }
+    const bool ok = nca_signature_valid_with(header, FIXED_MODULUS_0);
+    klog::debug("nca", "signature check: {}", ok ? "valid" : "invalid");
+    return ok ? NcaSignature::Valid : NcaSignature::Invalid;
 }
 
 bool nca_make_download(uint8_t header[NCA_HEADER], const uint8_t header_key[32])
@@ -122,18 +141,30 @@ bool nca_make_download(uint8_t header[NCA_HEADER], const uint8_t header_key[32])
     uint8_t plain[NCA_HEADER];
     std::memcpy(plain, header, NCA_HEADER);
     nca_header_crypt(plain, header_key, false);
-    if (le32(plain + 0x200) != MAGIC_NCA3 || plain[0x204] != 1) return false;
+    if (le32(plain + 0x200) != MAGIC_NCA3 || plain[0x204] != 1) {
+        klog::debug("nca", "make download: not a gamecard NCA3 header (distribution {})", plain[0x204]);
+        return false;
+    }
     plain[0x204] = 0;
     nca_header_crypt(plain, header_key, true);
     std::memcpy(header, plain, NCA_HEADER);
+    klog::debug("nca", "header turned from gamecard to download distribution");
     return true;
 }
 
 std::optional<std::array<uint8_t, 16>> nca_ctr_key(const NcaHeader& h, const NcaKeys& keys)
 {
-    if (!keys.unwrap) return std::nullopt;
+    if (!keys.unwrap) {
+        klog::warn("nca", "no key unwrapper: cannot derive the section key");
+        return std::nullopt;
+    }
     std::array<uint8_t, 16> key{};
-    if (!keys.unwrap(h.key_area_generation(), h.key_area_index, h.key_area.data() + 0x20, key.data())) return std::nullopt;
+    if (!keys.unwrap(h.key_area_generation(), h.key_area_index, h.key_area.data() + 0x20, key.data())) {
+        klog::warn("nca", "key area key unwrap failed (generation {}, index {})", h.key_area_generation(),
+                   h.key_area_index);
+        return std::nullopt;
+    }
+    klog::verbose("nca", "section key derived (generation {}, index {})", h.key_area_generation(), h.key_area_index);
     return key;
 }
 
@@ -148,36 +179,44 @@ std::array<uint8_t, 16> nca_section_iv(const NcaSection& s)
 Parsed<std::vector<uint8_t>> nca_read_cnmt(std::span<const uint8_t> nca, const NcaKeys& keys)
 {
     using Bytes = std::vector<uint8_t>;
-    if (nca.size() < NCA_HEADER) return fail("content meta NCA cut short");
+    klog::debug("nca", "reading the content meta of a {} byte NCA", nca.size());
+    if (nca.size() < NCA_HEADER) return bad("content meta NCA cut short");
     uint8_t head[NCA_HEADER];
     std::memcpy(head, nca.data(), NCA_HEADER);
     nca_header_crypt(head, keys.header_key.data(), false);
     const auto h = nca_parse_header(head, nca.size());
-    if (!h) return fail(h.error());
-    if (h->content_type != 1) return fail("not a content meta NCA");
-    if (h->has_rights_id()) return fail("a content meta NCA with a rights id");
+    if (!h) {
+        klog::warn("nca", "content meta NCA header rejected: {}", h.error());
+        return fail(h.error());
+    }
+    if (h->content_type != 1) return bad("not a content meta NCA");
+    if (h->has_rights_id()) return bad("a content meta NCA with a rights id");
     const NcaSection& s = h->sections[0];
-    if (!s.present || s.fs_type != 1) return fail("no partition section");
+    if (!s.present || s.fs_type != 1) return bad("no partition section");
     if (s.encryption != NcaEncryption::Ctr && s.encryption != NcaEncryption::None)
-        return fail("section encryption other than CTR");
+        return bad("section encryption other than CTR");
 
     // The PFS0's place in the section (hierarchical SHA-256: its second region).
     const uint64_t pfs_at = le64(s.fs_header.data() + 0x40), pfs_size = le64(s.fs_header.data() + 0x48);
     uint64_t       from, to;
     if (!add_ok(s.start, pfs_at, &from) || !add_ok(from, pfs_size, &to) || to > s.end || pfs_size > (64u << 20))
-        return fail("the partition out of its section");
+        return bad("the partition out of its section");
     Bytes pfs(nca.data() + from, nca.data() + to);
     if (s.encryption == NcaEncryption::Ctr) {
         const auto key = nca_ctr_key(*h, keys);
-        if (!key) return fail("no key for the section (key generation newer than the console)");
+        if (!key) return bad("no key for the section (key generation newer than the console)");
         const auto iv = nca_section_iv(s);
         Aes128Ctr(key->data(), iv.data()).crypt(pfs, from);
     }
     const auto p = pfs_parse(pfs, pfs.size());
-    if (!p) return fail(p.error());
+    if (!p) {
+        klog::warn("nca", "content meta partition rejected: {}", p.error());
+        return fail(p.error());
+    }
     const auto files = p->ending_with(".cnmt");
-    if (files.empty()) return fail("no .cnmt in the partition");
+    if (files.empty()) return bad("no .cnmt in the partition");
     const PfsEntry* e = files.front();
+    klog::debug("nca", "content meta {}: {} bytes", e->name, e->size);
     return Bytes(pfs.begin() + (long)e->offset, pfs.begin() + (long)(e->offset + e->size));
 }
 

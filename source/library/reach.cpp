@@ -4,8 +4,11 @@
 #include "library/signals.hpp"
 
 #include <algorithm>
+#include <chrono>
 
 #include <aurore/extern/nlohmann/json.hpp>
+
+#include "util/klog.hpp"
 
 namespace library
 {
@@ -15,12 +18,18 @@ bool ReachBook::from_json(const std::string& text)
     this->games.clear();
     this->langs.clear();
     this->day.clear();
+    const auto           t0 = std::chrono::steady_clock::now();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
     if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object() ||
-        !root.contains("languages") || !root["languages"].is_array())
+        !root.contains("languages") || !root["languages"].is_array()) {
+        klog::warn("insights", "reach: unreadable or of another schema ({} bytes)", text.size());
         return false;
+    }
     const auto generated = root.find("generated");
-    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) return false;
+    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) {
+        klog::warn("insights", "reach: no valid generation day");
+        return false;
+    }
     for (const auto& l : root["languages"]) {
         if (this->langs.size() >= MAX_LANGUAGES) break;
         // A name that is no language keeps its place (the shares go by position).
@@ -36,6 +45,8 @@ bool ReachBook::from_json(const std::string& text)
         this->games[id] = std::move(shares);
     }
     this->day = generated->get<std::string>();
+    klog::debug("insights", "reach read ({}): {} games, {} languages, {} bytes in {} ms", this->day, this->games.size(),
+                this->langs.size(), text.size(), (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 

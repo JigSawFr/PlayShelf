@@ -286,7 +286,6 @@
     },
     "tools": {
         "section_diag": "Diagnóstico",
-        "section_reports": "Relatórios",
         "export": "Exportar relatório de diagnóstico",
         "export_note": "Salvo em {}. Anexe-o a um relatório de erro. Nunca contém o número de série.",
         "section_start": "Para começar",
@@ -344,7 +343,8 @@
             "full": "Sempre completos",
             "auto": "Automático: completos na TV",
             "reduced": "Menos movimento"
-        }
+        },
+        "section_logs": "Registros"
     },
     "update": {
         "title": "Atualização disponível"
@@ -915,5 +915,36 @@
         "title": "Compress an installed game",
         "which": "Compress which game?",
         "with_update": ", with the installed update merged in"
+    },
+    "logs": {
+        "level": "Nível do registro",
+        "level_values": {
+            "error": "Erro",
+            "warn": "Aviso",
+            "info": "Info",
+            "debug": "Depuração",
+            "verbose": "Detalhado"
+        },
+        "detail_values": {
+            "error": "Só as falhas",
+            "warn": "As falhas e as etapas degradadas",
+            "info": "O que acontece, em tempo real (padrão)",
+            "debug": "As etapas, com durações e códigos",
+            "verbose": "Cada troca e cada valor"
+        },
+        "max_kb": "Tamanho de um arquivo do registro",
+        "size_kb": "{} KB",
+        "size_mb": "{} MB",
+        "keep_files": "Partes anteriores mantidas",
+        "files_n": "{}"
+    },
+    "journal": {
+        "title": "Registro",
+        "open": "Abrir o registro",
+        "level": "Nível",
+        "module": "Módulo",
+        "all_modules": "Todos os módulos",
+        "empty": "Nada no registro neste nível.",
+        "count": "{} linhas"
     }
 }

@@ -2,6 +2,7 @@
 #include "lantern_app/services.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <format>
@@ -11,6 +12,7 @@
 #include "lantern_app/file_sink.hpp"
 #include "lantern_app/platform.hpp"
 #include "library/catalog.hpp"
+#include "util/klog.hpp"
 
 namespace lantern_app
 {
@@ -29,13 +31,16 @@ struct Link
 
 std::unique_ptr<Link> open(const library::Server& server, lantern::Family family, std::string* why)
 {
+    klog::debug("lantern", "service link: open family {}", (int)family);
     auto link = std::make_unique<Link>(server);
     if (!link->client()) {
         *why = link->connected.why;
+        klog::warn("lantern", "service link: not connected: {}", *why);
         return nullptr;
     }
     if (link->client()->offers(family) == 0) {
         *why = "this server does not offer it";
+        klog::warn("lantern", "service link: family {} not offered", (int)family);
         return nullptr;
     }
     return link;
@@ -112,6 +117,7 @@ lantern::Save save_of(const library::SaveBackup& b)
 
 bool list_cheats(const library::Server& server, uint64_t title_id, std::vector<library::Cheat>* out, std::string* why)
 {
+    klog::debug("lantern", "cheats: list for {}", title_id ? hex_id(title_id) : std::string("all titles"));
     auto link = open(server, lantern::Family::cheats, why);
     if (!link) return false;
     const std::string id = title_id ? hex_id(title_id) : "";
@@ -120,14 +126,22 @@ bool list_cheats(const library::Server& server, uint64_t title_id, std::vector<l
     const auto sets = link->client()->cheats(query);
     if (!sets || !*sets) {
         *why = sets ? "the server lists its cheats in a newer version than this one reads" : describe(sets.error());
+        klog::warn("lantern", "cheats: list failed: {}", *why);
         return false;
     }
     out->clear();
+    size_t skipped = 0;
     for (const lantern::CheatSet& c : (*sets)->cheats) {
         library::Cheat cheat;
-        if (!parse_id(std::string(c.title_id), &cheat.title_id)) continue;
+        if (!parse_id(std::string(c.title_id), &cheat.title_id)) {
+            skipped++;
+            continue;
+        }
         cheat.build_id = library::normal_build_id(std::string(c.build_id));
-        if (cheat.build_id.empty()) continue;
+        if (cheat.build_id.empty()) {
+            skipped++;
+            continue;
+        }
         cheat.note   = library::display_text(std::string(c.note), 160);
         cheat.id     = std::string(c.id);
         cheat.sha256 = hex_of(c.sha256);
@@ -135,15 +149,18 @@ bool list_cheats(const library::Server& server, uint64_t title_id, std::vector<l
         out->push_back(std::move(cheat));
         if (out->size() >= 20000) break;
     }
+    klog::debug("lantern", "cheats: {} listed, {} skipped (bad id or build)", out->size(), skipped);
     return true;
 }
 
 bool fetch_cheat(const library::Server& server, const library::Cheat& cheat, std::string* text, std::string* why)
 {
+    klog::debug("lantern", "cheat: fetch {} for {:016X} ({} bytes)", cheat.id, cheat.title_id, cheat.size);
     auto link = open(server, lantern::Family::cheats, why);
     if (!link) return false;
     if (cheat.size > library::MAX_CHEAT_BYTES) {
         *why = "this cheat file is too big";
+        klog::warn("lantern", "cheat: refused, {} bytes over the {} limit", cheat.size, library::MAX_CHEAT_BYTES);
         return false;
     }
     lantern::CheatSet set;
@@ -156,19 +173,23 @@ bool fetch_cheat(const library::Server& server, const library::Cheat& cheat, std
     const auto got = link->client()->cheat_text(set);
     if (!got) {
         *why = describe(got.error());
+        klog::warn("lantern", "cheat: fetch failed: {}", *why);
         return false;
     }
     text->assign(got->data(), got->size());
+    klog::debug("lantern", "cheat: {} bytes received", text->size());
     return true;
 }
 
 bool list_saves(const library::Server& server, std::vector<library::SaveBackup>* out, std::string* why)
 {
+    klog::debug("lantern", "saves: list");
     auto link = open(server, lantern::Family::saves, why);
     if (!link) return false;
     const auto saves = link->client()->saves();
     if (!saves || !*saves) {
         *why = saves ? "the server lists its saves in a newer version than this one reads" : describe(saves.error());
+        klog::warn("lantern", "saves: list failed: {}", *why);
         return false;
     }
     out->clear();
@@ -185,6 +206,7 @@ bool list_saves(const library::Server& server, std::vector<library::SaveBackup>*
         if (it == newest.end() || (*out)[i].created > (*out)[it->second].created) newest[(*out)[i].title_id] = i;
     }
     for (const auto& [id, i] : newest) (*out)[i].latest = true;
+    klog::debug("lantern", "saves: {} backups for {} games", out->size(), newest.size());
     return true;
 }
 
@@ -192,8 +214,10 @@ bool upload_save(const library::Server& server, uint64_t title_id, const std::st
                  uint32_t game_version, const std::string& profile, const std::function<void(uint64_t, uint64_t)>& progress, const std::atomic<bool>* cancel, std::string* why)
 {
     const uint64_t total = size_of(zip_path);
+    klog::info("lantern", "save upload: {:016X}, {} bytes, game version {}", title_id, total, game_version);
     if (total == 0 || total > MAX_UPLOAD) {
         *why = "the archive is empty or too big to send";
+        klog::warn("lantern", "save upload: {} ({} bytes)", *why, total);
         return false;
     }
     std::vector<std::byte> bytes((size_t)total);
@@ -201,10 +225,14 @@ bool upload_save(const library::Server& server, uint64_t title_id, const std::st
     if (!f || std::fread(bytes.data(), 1, bytes.size(), f) != bytes.size()) {
         if (f) std::fclose(f);
         *why = "the archive could not be read";
+        klog::warn("lantern", "save upload: {}", *why);
         return false;
     }
     std::fclose(f);
-    if (cancel && cancel->load()) return false;
+    if (cancel && cancel->load()) {
+        klog::info("lantern", "save upload: cancelled before sending");
+        return false;
+    }
     auto link = open(server, lantern::Family::saves, why);
     if (!link) return false;
     progress(0, total);
@@ -215,23 +243,29 @@ bool upload_save(const library::Server& server, uint64_t title_id, const std::st
     const std::string shown = library::display_text(profile, 64);   // 64 bytes at most (§ 9.1)
     info.profile = shown;
     const std::string id = hex_id(title_id);
+    const auto t0   = std::chrono::steady_clock::now();
     const auto sent = link->client()->upload_save(id, bytes, info);
     if (!sent) {
         *why = describe(sent.error());
+        klog::warn("lantern", "save upload: failed: {}", *why);
         return false;
     }
     progress(total, total);
+    klog::info("lantern", "save upload: done, {} bytes in {} ms", total,
+               (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
 bool download_save(const library::Server& server, const library::SaveBackup& backup, const std::string& zip_path,
                    const std::function<void(uint64_t, uint64_t)>& progress, const std::atomic<bool>* cancel, std::string* why)
 {
+    klog::info("lantern", "save download: {:016X}, {} bytes", backup.title_id, backup.size);
     auto link = open(server, lantern::Family::saves, why);
     if (!link) return false;
     FILE* f = open_private(zip_path, false);
     if (!f) {
         *why = "the file could not be written";
+        klog::warn("lantern", "save download: {}", *why);
         return false;
     }
     const uint64_t total = backup.size;
@@ -242,30 +276,37 @@ bool download_save(const library::Server& server, const library::SaveBackup& bac
     if (!done) {
         std::remove(zip_path.c_str());
         *why = describe(done.error());
+        klog::warn("lantern", "save download: failed: {}", *why);
         return false;
     }
+    klog::info("lantern", "save download: done");
     return true;
 }
 
 bool delete_save(const library::Server& server, const library::SaveBackup& backup, std::string* why)
 {
+    klog::info("lantern", "save delete: {:016X}", backup.title_id);
     auto link = open(server, lantern::Family::saves, why);
     if (!link) return false;
     const auto gone = link->client()->delete_save(save_of(backup));
     if (!gone) {
         *why = describe(gone.error());
+        klog::warn("lantern", "save delete: failed: {}", *why);
         return false;
     }
+    klog::debug("lantern", "save delete: done");
     return true;
 }
 
 bool list_requests(const library::Server& server, std::vector<library::TitleRequest>* out, std::string* why)
 {
+    klog::debug("lantern", "requests: list");
     auto link = open(server, lantern::Family::requests, why);
     if (!link) return false;
     const auto list = link->client()->requests();
     if (!list || !*list) {
         *why = list ? "the server lists its requests in a newer version than this one reads" : describe(list.error());
+        klog::warn("lantern", "requests: list failed: {}", *why);
         return false;
     }
     out->clear();
@@ -279,11 +320,13 @@ bool list_requests(const library::Server& server, std::vector<library::TitleRequ
         out->push_back(std::move(t));
         if (out->size() >= 20000) break;
     }
+    klog::debug("lantern", "requests: {} listed", out->size());
     return true;
 }
 
 bool request_title(const library::Server& server, uint64_t title_id, std::string* message, std::string* why)
 {
+    klog::info("lantern", "request title: {:016X}", title_id);
     auto link = open(server, lantern::Family::requests, why);
     if (!link) return false;
     lantern::RequestCreate request;
@@ -292,8 +335,10 @@ bool request_title(const library::Server& server, uint64_t title_id, std::string
     const auto made = link->client()->request_title(request);
     if (!made) {
         *why = describe(made.error());
+        klog::warn("lantern", "request title: failed: {}", *why);
         return false;
     }
+    klog::debug("lantern", "request title: accepted");
     message->clear();
     return true;
 }

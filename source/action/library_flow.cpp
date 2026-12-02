@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <format>
 #include <aurore.hpp>
 #include <map>
@@ -23,6 +24,7 @@
 #include "library/installed.hpp"
 #include "library/servers.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 
@@ -40,11 +42,15 @@ std::shared_ptr<const Installed>                     s_installed = std::make_sha
 // On a worker thread: what is installed, read now.
 std::shared_ptr<const Installed> read_installed()
 {
-    auto got = install::installed_versions();
+    const auto t_start = std::chrono::steady_clock::now();
+    auto       got = install::installed_versions();
     if (!got) {
+        klog::warn("library", "installed versions not read: {}", got.error());
         aurore::Logger::warning("library: what is installed could not be read: {}", got.error());
         return std::make_shared<Installed>();
     }
+    klog::debug("library", "installed versions read: {} title(s) in {} ms", got->size(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t_start).count());
     return std::make_shared<Installed>(std::move(*got));
 }
 
@@ -56,7 +62,12 @@ void fetched(const library::Server& server, const std::shared_ptr<Loaded>& l, st
     s_installed = std::move(now);
     rebuilt::prune(*s_installed);
     const lantern_app::Fetched& f = l->fetch;
+    klog::debug("library", "fetched: status {}, {} item(s), {} title(s), on LAN {}", (int)f.status,
+                f.catalog.items.size(),
+                l->titles.size(), f.on_lan);
     if (f.status == lantern_app::Status::Ok) {
+        klog::info("library", "server read: {} item(s), {} game(s), {}", f.catalog.items.size(), l->titles.size(),
+                   f.on_lan ? "on this network" : "remote");
         // The server's own sheets, for the games Nlib API has no facts for.
         for (const lantern_app::ServerTitle& t : f.titles) nlib_flow::offer(t.base, t.facts);
         nlib_flow::offered();
@@ -67,12 +78,14 @@ void fetched(const library::Server& server, const std::shared_ptr<Loaded>& l, st
     if (f.status == lantern_app::Status::NotPaired) {
         // The server was added, or its credentials were forgotten: pair
         // again, then read it.
+        klog::info("library", "server not paired: asking to pair");
         library::Server copy = server;
         if (!f.uid.empty() && copy.uid.empty()) copy.uid = f.uid;
         ui::confirm(
             aurore::getStr("playshelf/pairing/needed_body", server.name), "playshelf/pairing/needed"_i18n,
             [copy, done]() {
                 pairing_flow::start(copy, [copy, done](bool paired) {
+                    klog::info("library", "pairing {}", paired ? "done, reading the server again" : "not done");
                     if (!paired) {
                         done(nullptr, "");
                         return;
@@ -85,16 +98,22 @@ void fetched(const library::Server& server, const std::shared_ptr<Loaded>& l, st
                     done(nullptr, "");
                 });
             },
-            [done]() { done(nullptr, ""); });
+            [done]() {
+                klog::info("library", "pairing declined");
+                done(nullptr, "");
+            });
         return;
     }
+    klog::warn("library", "server not read: {}", f.why);
     aurore::Logger::warning("library: {} could not be read: {}", server.name, f.why);
     done(nullptr, f.why);
 }
 
 void open_editor(const library::Server& server, bool is_new, const std::function<void(const std::string&)>& saved)
 {
+    klog::info("library", "server editor opened ({})", is_new ? "new server" : "existing server");
     aurore::Application::pushActivity(new ServerActivity(server, is_new, [saved](const std::string& id) {
+        klog::info("library", "server saved");
         forget(id);
         if (saved) saved(id);
     }));
@@ -104,10 +123,16 @@ void open_editor(const library::Server& server, bool is_new, const std::function
 std::vector<Source> sources(uint64_t title_id)
 {
     std::vector<Source> out;
-    if (!title_id) return out;
+    if (!title_id) {
+        klog::verbose("library", "sources: no title id");
+        return out;
+    }
     for (const library::Server& s : library::load_servers()) {
         const auto l = loaded(s.id);
-        if (!l) continue;
+        if (!l) {
+            klog::verbose("library", "sources {:016X}: a server is not read yet", title_id);
+            continue;
+        }
         const long at = library::title_of(l->titles, title_id);
         if (at < 0) continue;
         const library::Title& t = l->titles[(size_t)at];
@@ -125,8 +150,11 @@ std::vector<Source> sources(uint64_t title_id)
         if (src.dlcs == 1) parts.push_back("playshelf/game/source_dlc_one"_i18n);
         else if (src.dlcs) parts.push_back(aurore::getStr("playshelf/game/source_dlc", src.dlcs));
         for (size_t i = 0; i < parts.size(); i++) src.what += (i ? " · " : "") + parts[i];
+        klog::verbose("library", "sources {:016X}: base {}, {} update(s), {} add-on(s)", title_id, src.base,
+                      src.updates, src.dlcs);
         out.push_back(std::move(src));
     }
+    klog::debug("library", "sources {:016X}: {} server(s) have it", title_id, out.size());
     return out;
 }
 
@@ -159,6 +187,7 @@ std::shared_ptr<const Loaded> loaded(const std::string& server_id)
 
 void forget(const std::string& server_id)
 {
+    klog::debug("library", "server forgotten ({} read before)", s_loaded.size());
     s_loaded.erase(server_id);
 }
 
@@ -170,8 +199,12 @@ bool loading()
 void load(const library::Server& server, const Done& done)
 {
     s_waiting.push_back(done);
-    if (s_loading) return;
+    if (s_loading) {
+        klog::debug("library", "load: a read is under way, {} waiting", s_waiting.size());
+        return;
+    }
     s_loading = true;
+    klog::info("library", "reading a server");
     // Each one asked meanwhile told too.
     const Done all = [](const std::shared_ptr<const Loaded>& l, const std::string& why) {
         auto waiting = std::move(s_waiting);
@@ -180,20 +213,34 @@ void load(const library::Server& server, const Done& done)
     };
     const auto        atlas = popular_flow::signals();
     ui::in_background("library", [server, all, atlas]() {
+        const auto            t_start = std::chrono::steady_clock::now();
         lantern_app::Platform platform;
         auto                  l = std::make_shared<Loaded>();
         l->server = server;
         l->fetch = lantern_app::fetch(server, platform.env(), platform.store());
         if (l->fetch.status == lantern_app::Status::Ok) {
             l->titles = library::group_titles(l->fetch.catalog);
+            klog::debug("library", "{} item(s) grouped in {} title(s)", l->fetch.catalog.items.size(),
+                        l->titles.size());
+            size_t renamed = 0;
             // A game's name: the title database's when it has one, else
             // titledb's as Atlas tells it (games.json), else the server's.
             for (library::Title& t : l->titles) {
                 if (!t.id) continue;
-                if (const auto local = titledb_flow::title(t.id); local && !local->name.empty()) t.name = local->name;
-                else if (const library::GameSignals* g = atlas->find(t.id); g && !g->name.empty()) t.name = g->name;
+                if (const auto local = titledb_flow::title(t.id); local && !local->name.empty()) {
+                    t.name = local->name;
+                    renamed++;
+                } else if (const library::GameSignals* g = atlas->find(t.id); g && !g->name.empty()) {
+                    t.name = g->name;
+                    renamed++;
+                }
             }
+            klog::debug("library", "{} of {} title(s) named by the title database or Atlas", renamed, l->titles.size());
+        } else {
+            klog::debug("library", "fetch status {}: {}", (int)l->fetch.status, l->fetch.why);
         }
+        klog::debug("library", "server read in {} ms",
+                    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t_start).count());
         const auto now = read_installed();
         aurore::sync([server, l, now, all]() { fetched(server, l, now, all); });
     });
@@ -201,7 +248,10 @@ void load(const library::Server& server, const Done& done)
 
 void add(const std::function<void(const std::string&)>& saved)
 {
-    if (ui::refuse_read_only()) return;
+    if (ui::refuse_read_only()) {
+        klog::info("library", "add server refused: read-only mode");
+        return;
+    }
     library::Server s;
     s.id = library::new_server_id();
     open_editor(s, true, saved);
@@ -214,7 +264,11 @@ void edit(const library::Server& server, const std::function<void(const std::str
 
 void discover(const std::function<void(const std::string&)>& saved)
 {
-    if (ui::refuse_read_only()) return;
+    if (ui::refuse_read_only()) {
+        klog::info("library", "discovery refused: read-only mode");
+        return;
+    }
+    klog::info("library", "discovery of servers on the network starts");
     auto          cancel = std::make_shared<std::atomic<bool>>(false);
     aurore::Dialog* dialog = ui::dialog("playshelf/library/discovering"_i18n);
     ui::add_cancel(dialog, [cancel]() { *cancel = true; });
@@ -224,14 +278,22 @@ void discover(const std::function<void(const std::string&)>& saved)
         std::vector<lantern_app::Found> found;
         if (auto socket = lantern_app::BroadcastSocket::open()) found = lantern_app::discover(*socket, lantern_app::directed_broadcast().value_or(""));
         else why = lantern_app::describe(socket.error());
+        klog::debug("library", "discovery: {} server(s) found{}", found.size(),
+                    why.empty() ? "" : ", socket failed: " + why);
         aurore::sync([cancel, dialog, saved, found, why]() {
-            if (*cancel) return;   // the dialog is closed already
+            if (*cancel) {
+                klog::info("library", "discovery cancelled");
+                return;   // the dialog is closed already
+            }
             dialog->close();
             if (found.empty()) {
+                if (!why.empty()) klog::warn("library", "discovery failed: {}", why);
+                else klog::info("library", "discovery: no server found");
                 if (!why.empty()) ui::error("playshelf/library/discover_failed"_i18n, why);
                 else ui::info("playshelf/library/discover_none"_i18n);
                 return;
             }
+            klog::info("library", "discovery: {} server(s) found", found.size());
             std::vector<std::string> names, details;
             for (const lantern_app::Found& d : found) {
                 names.push_back(d.name.empty() ? d.url : d.name);
@@ -239,6 +301,7 @@ void discover(const std::function<void(const std::string&)>& saved)
             }
             ui::pick("playshelf/library/discover_pick"_i18n, names, 0, [found, saved](int i) {
                 const lantern_app::Found& d = found[(size_t)i];
+                klog::info("library", "discovered server {} of {} picked", i + 1, found.size());
                 library::Server           s;
                 s.id = library::new_server_id();
                 s.name = d.name;
@@ -251,9 +314,11 @@ void discover(const std::function<void(const std::string&)>& saved)
 
 void reread_installed(const std::function<void()>& after)
 {
+    klog::debug("library", "installed titles read again");
     ui::in_background("installed", [after]() {
         const auto now = read_installed();
         aurore::sync([now, after]() {
+            klog::debug("library", "installed: {} -> {} title(s)", s_installed->size(), now->size());
             s_installed = now;
             rebuilt::prune(*now);
             if (after) after();
@@ -263,9 +328,15 @@ void reread_installed(const std::function<void()>& after)
 
 void note_speed(const std::string& server_id, double bytes_per_second)
 {
-    if (server_id.empty() || bytes_per_second <= 0) return;
+    if (server_id.empty() || bytes_per_second <= 0) {
+        klog::verbose("library", "speed ignored: {:.0f} B/s", bytes_per_second);
+        return;
+    }
     double& known = s_speed[server_id];
+    const double before = known;
     known = known > 0 ? known * 0.8 + bytes_per_second * 0.2 : bytes_per_second;
+    klog::debug("library", "server speed {:.1f} -> {:.1f} MB/s (last {:.1f} MB/s)", before / 1e6, known / 1e6,
+                bytes_per_second / 1e6);
 }
 
 namespace
@@ -289,13 +360,17 @@ std::pair<const Loaded*, size_t> best_source(const Loaded& l, size_t i)
     for (const auto& [id, other] : s_loaded) {
         if (!other || id == l.server.id) continue;
         const double rank = rank_of(*other);
-        if (rank <= best_rank) continue;
+        if (rank <= best_rank) {
+            klog::verbose("library", "source: another server ranks {:.0f}, not above {:.0f}", rank, best_rank);
+            continue;
+        }
         const auto& items = other->fetch.catalog.items;
         for (size_t k = 0; k < items.size(); k++)
             if (items[k].title_id == it.title_id && items[k].has_version && items[k].version == it.version &&
                 items[k].kind == it.kind) {
                 best = { other.get(), k };
                 best_rank = rank;
+                klog::debug("library", "source: item {} found on a better server (rank {:.0f})", i, rank);
                 break;
             }
     }
@@ -305,16 +380,26 @@ std::pair<const Loaded*, size_t> best_source(const Loaded& l, size_t i)
 
 size_t install(const Loaded& from, const std::vector<size_t>& items, bool repair)
 {
-    if (ui::refuse_read_only()) return 0;
+    klog::info("library", "install asked: {} item(s){}", items.size(), repair ? ", repair" : "");
+    if (ui::refuse_read_only()) {
+        klog::info("library", "install refused: read-only mode");
+        return 0;
+    }
     std::vector<download::Job> jobs;
     for (size_t asked : items) {
-        if (asked >= from.fetch.catalog.items.size()) continue;
+        if (asked >= from.fetch.catalog.items.size()) {
+            klog::warn("library", "install: item {} out of the catalogue ({} item(s))", asked,
+                       from.fetch.catalog.items.size());
+            continue;
+        }
         // From the best server that has it (on this network, the fastest).
         const auto [source, i] = best_source(from, asked);
         const Loaded& l = *source;
         if (&l != &from)
             aurore::Logger::info("library: {} from {} rather than {}", l.fetch.catalog.items[i].name, l.server.name, from.server.name);
         const library::Item& it = l.fetch.catalog.items[i];
+        klog::verbose("library", "install: item {} {:016X} v{} {} byte(s), {}", i, it.title_id, it.version, it.size,
+                      &l != &from ? "from another server" : "from the same server");
         download::Job        j;
         // Its game's name, and which item of it ("Update v131072", an
         // add-on's own name).
@@ -341,19 +426,26 @@ size_t install(const Loaded& from, const std::vector<size_t>& items, bool repair
         j.force = repair;
         jobs.push_back(std::move(j));
     }
-    return download_flow::add(std::move(jobs));
+    const size_t queued = jobs.size();
+    const size_t added = download_flow::add(std::move(jobs));
+    klog::info("library", "install: {} job(s) made, {} added to the queue", queued, added);
+    return added;
 }
 
 GameLines game_lines(const std::shared_ptr<const Loaded>& data, size_t index, const std::vector<ui::Choice>& more)
 {
     GameLines out;
-    if (!data || index >= data->titles.size()) return out;
+    if (!data || index >= data->titles.size()) {
+        klog::warn("library", "game_lines: no such title (index {})", index);
+        return out;
+    }
     const library::Title&             t = data->titles[index];
     const std::vector<library::Item>& items = data->fetch.catalog.items;
     using Choice = ui::Choice;
     const auto have = installed();
     auto       add = [data](const std::vector<size_t>& chosen) {
         return [data, chosen]() {
+            klog::info("library", "action chosen: install {} item(s)", chosen.size());
             const size_t added = install(*data, chosen);
             if (added) ui::notify(aurore::getStr("playshelf/downloads/added", added));
             else if (!chosen.empty()) ui::notify("playshelf/downloads/already"_i18n);
@@ -428,6 +520,9 @@ GameLines game_lines(const std::shared_ptr<const Loaded>& data, size_t index, co
     }
     // Installed from a package rebuilt for the console's own compression: Nintendo's updates do not go over it.
     if (st.rebuilt) out.facts += " · " + aurore::getStr("playshelf/game/rebuilt");
+    klog::debug("library",
+                "game_lines {:016X}: installed {}, {} missing, {} update(s), {} add-on(s) ({} installed), rebuilt {}", t.id,
+                st.base, missing.size(), out.update_count, out.dlc_count, out.dlcs_installed, st.rebuilt);
     return out;
 }
 

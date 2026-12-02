@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JigSawFr.  GPLv3-or-later (see LICENSE).
 #include "activity/search_activity.hpp"
 
+#include <chrono>
 #include <map>
 #include <set>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "action/popular_flow.hpp"
 #include "library/servers.hpp"
 #include "ui/ui.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 namespace kit = cadran::kit;
@@ -68,7 +70,11 @@ SearchActivity::SearchActivity(std::string q)
 void SearchActivity::ask(const std::string& initial)
 {
     ui::prompt_text("playshelf/home/search_header"_i18n, initial, 64, [](std::string q) {
-        if (words_of(q).empty()) return;
+        if (words_of(q).empty()) {
+            klog::debug("search", "empty query: no search");
+            return;
+        }
+        klog::info("search", "search asked: {} word(s)", words_of(q).size());
         aurore::Application::pushActivity(new SearchActivity(q));
     });
 }
@@ -77,10 +83,12 @@ void SearchActivity::onContentAvailable()
 {
     if (auto* frame = dynamic_cast<aurore::AppletFrame*>(this->getContentView()))
         frame->setTitle(aurore::getStr("playshelf/home/search_title", this->query));
+    klog::debug("search", "search screen opened: {} char(s)", this->query.size());
     root->setPadding(10, 72, 32, 72);
     // Y: other words, in place of these.
     this->getContentView()->registerAction("playshelf/library/search"_i18n, aurore::BUTTON_Y, [this](aurore::View*) {
         const std::string was = this->query;
+        klog::info("search", "Y: other words asked");
         aurore::Application::popActivity(aurore::TransitionAnimation::NONE, [was]() { SearchActivity::ask(was); });
         return true;
     });
@@ -92,6 +100,8 @@ void SearchActivity::rebuild()
     const std::vector<std::string> words = words_of(this->query);
     const bool                     related = long_words(words);
     const auto                     installed = library_flow::installed();
+    const auto                     started = std::chrono::steady_clock::now();
+    klog::debug("search", "searching: {} word(s), related names {}", words.size(), related);
 
     // Each game once: its first server's catalogue, and the servers that have it.
     struct Hit
@@ -103,7 +113,11 @@ void SearchActivity::rebuild()
     std::map<uint64_t, size_t>    at;
     for (const library::Server& s : library::load_servers()) {
         const auto l = library_flow::loaded(s.id);
-        if (!l) continue;
+        if (!l) {
+            klog::debug("search", "server {} has no catalogue loaded: skipped", s.id);
+            continue;
+        }
+        klog::verbose("search", "server {}: {} title(s) scanned", s.id, l->titles.size());
         for (size_t i = 0; i < l->titles.size() && hits.size() < MAX_RESULTS; i++) {
             const library::Title& t = l->titles[i];
             const auto            it = t.id ? at.find(t.id) : at.end();
@@ -127,6 +141,9 @@ void SearchActivity::rebuild()
             if (has_words(text, words) || (related && has_words(text + " " + related_of(g.game.id), words))) own.push_back({ g, name, {} });
         }
 
+    klog::debug("search", "{} hit(s) on servers{}, {} on the console only, took {} ms", hits.size(),
+                hits.size() >= MAX_RESULTS ? " (capped)" : "", own.size(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
     auto* box = new aurore::Box(aurore::Axis::COLUMN);
     box->setAlignItems(aurore::AlignItems::STRETCH);
     aurore::View*              first = nullptr;
@@ -139,6 +156,7 @@ void SearchActivity::rebuild()
         box->addView(h);
     };
     if (hits.empty() && own.empty()) {
+        klog::debug("search", "nothing found ({} server(s) known)", library::load_servers().size());
         kit::Empty empty = kit::empty("search");
         empty.title->setText(aurore::getStr("playshelf/home/search_none", this->query));
         empty.text->setText(library::load_servers().empty() ? "playshelf/home/search_no_server"_i18n
@@ -163,6 +181,7 @@ void SearchActivity::rebuild()
             const auto   data = h.pick.data;
             const size_t index = h.pick.index;
             cell->registerClickAction([data, index](aurore::View*) {
+                klog::info("search", "A: search hit {} opened", index);
                 game_page::open(data, index);
                 return true;
             });

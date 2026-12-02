@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <arpa/inet.h>
+#include "util/klog.hpp"
 #include <cerrno>
 #include <cstring>
 #include <ctime>
@@ -41,6 +42,7 @@ lantern::Result<void> SystemRandom::fill(std::span<std::uint8_t> out)
         const ssize_t n = ::getrandom(out.data() + at, out.size() - at, 0);
         if (n < 0) {
             if (errno == EINTR) continue;
+            klog::error("lantern", "random generator failed (errno {})", errno);
             return lantern::fail(lantern::Category::storage, "the system's random generator failed");
         }
         at += (size_t)n;
@@ -76,7 +78,10 @@ std::optional<std::string> directed_broadcast()
     return std::nullopt;   // a page has no sockets of its own
 #else
     ifaddrs* all = nullptr;
-    if (::getifaddrs(&all) != 0) return std::nullopt;
+    if (::getifaddrs(&all) != 0) {
+        klog::warn("lantern", "directed broadcast: getifaddrs failed (errno {})", errno);
+        return std::nullopt;
+    }
     std::optional<std::string> found;
     for (const ifaddrs* it = all; it && !found; it = it->ifa_next) {
         if (!it->ifa_addr || !it->ifa_netmask || it->ifa_addr->sa_family != AF_INET) continue;
@@ -86,6 +91,7 @@ std::optional<std::string> directed_broadcast()
         if (!text.empty()) found = text;
     }
     ::freeifaddrs(all);
+    klog::debug("lantern", "directed broadcast: {}", found ? "found" : "no interface");
     return found;
 #endif
 }
@@ -93,7 +99,11 @@ std::optional<std::string> directed_broadcast()
 lantern::Result<BroadcastSocket> BroadcastSocket::open()
 {
     const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) return lantern::fail(lantern::Category::transport, "no UDP socket");
+    if (fd < 0) {
+        klog::warn("lantern", "UDP socket: cannot open (errno {})", errno);
+        return lantern::fail(lantern::Category::transport, "no UDP socket");
+    }
+    klog::verbose("lantern", "UDP socket opened");
     const int on = 1;
     ::setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, sizeof on);
     return BroadcastSocket(fd);
@@ -125,7 +135,11 @@ lantern::Result<void> BroadcastSocket::send_to(std::string_view address, std::ui
     to.sin_port   = htons(port);
     if (::inet_pton(AF_INET, text, &to.sin_addr) != 1) return lantern::fail(lantern::Category::usage, "not an IPv4 address");
     if (::sendto(fd_, bytes.data(), bytes.size(), 0, reinterpret_cast<const sockaddr*>(&to), sizeof to) < 0)
+    {
+        klog::debug("lantern", "datagram not sent (errno {})", errno);
         return lantern::fail(lantern::Category::transport, "the datagram was not sent");
+    }
+    klog::verbose("lantern", "datagram sent: {} bytes to port {}", bytes.size(), port);
     return {};
 }
 
@@ -136,12 +150,19 @@ lantern::Result<std::optional<lantern::Datagram>> BroadcastSocket::receive(std::
     do {
         ready = ::poll(&p, 1, (int)timeout.count());
     } while (ready < 0 && errno == EINTR);
-    if (ready < 0) return lantern::fail(lantern::Category::transport, "the socket failed");
+    if (ready < 0) {
+        klog::warn("lantern", "UDP poll failed (errno {})", errno);
+        return lantern::fail(lantern::Category::transport, "the socket failed");
+    }
     if (ready == 0) return std::optional<lantern::Datagram>{};
     sockaddr_in from{};
     socklen_t   len = sizeof from;
     const ssize_t n = ::recvfrom(fd_, buffer.data(), buffer.size(), 0, reinterpret_cast<sockaddr*>(&from), &len);
-    if (n < 0) return lantern::fail(lantern::Category::transport, "the datagram was not received");
+    if (n < 0) {
+        klog::warn("lantern", "datagram not received (errno {})", errno);
+        return lantern::fail(lantern::Category::transport, "the datagram was not received");
+    }
+    klog::verbose("lantern", "datagram received: {} bytes", (long long)n);
     lantern::Datagram d;
     d.size = (size_t)n;
     char text[INET_ADDRSTRLEN] = {};

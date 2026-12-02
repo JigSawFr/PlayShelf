@@ -13,6 +13,7 @@
 
 #include "action/notices.hpp"
 #include "ui/app_hooks.hpp"
+#include "util/klog.hpp"
 
 static constexpr float SIZE = 40;
 static constexpr const char* BELL_ID = "notice_bell";
@@ -57,6 +58,8 @@ void NoticeBell::update()
         if (to_do > this->actions) this->swing_since = motion::now();
         if (to_do != this->actions || (to_do == 0 && (said > 0) != (this->infos > 0))) this->pop_since = motion::now();
     }
+    if (!this->counted || to_do != this->actions || said != this->infos)
+        klog::debug("ui", "bell: {} to do -> {}, {} said -> {}", this->actions, to_do, this->infos, said);
     this->actions = to_do;
     this->infos   = said;
     this->counted = true;
@@ -149,10 +152,12 @@ static void bell_screen_of(aurore::View* focus)
     size_t at = 0;
     for (size_t i = 0; i < tools->getChildren().size(); i++)
         if (dynamic_cast<HeaderSetting*>(tools->getChildren()[i])) at = i + 1;
+    klog::debug("ui", "bell added to the header tools at {}", at);
     tools->addView(new NoticeBell(), at);
 }
 
 void NoticeBell::install()
 {
+    klog::debug("ui", "bell installed on the focus change event");
     aurore::Application::getGlobalFocusChangeEvent()->subscribe(bell_screen_of);
 }

@@ -2,6 +2,7 @@
 #include "lantern_app/peers.hpp"
 
 #include "library/catalog.hpp"
+#include "util/klog.hpp"
 
 namespace lantern_app
 {
@@ -19,7 +20,10 @@ class Collect final : public lantern::DiscoveryHandler
 
     bool on_peer(const lantern::DiscoveredPeer& p) override
     {
-        if (!p.reply || p.reply->port == 0 || p.reply->port > 65535 || !lantern::peer_serves(*p.reply, uid)) return true;
+        if (!p.reply || p.reply->port == 0 || p.reply->port > 65535 || !lantern::peer_serves(*p.reply, uid)) {
+            klog::verbose("peer", "discovery: a peer ignored (no reply, bad port, or not serving this server)");
+            return true;
+        }
         PeerAddress a;
         a.uid  = std::string(p.reply->uid);
         a.name = library::display_text(std::string(p.reply->name), 128);
@@ -30,6 +34,7 @@ class Collect final : public lantern::DiscoveryHandler
         if (a.uid.empty() || a.host.empty()) return true;
         for (const PeerAddress& old : found)
             if (old.uid == a.uid) return true;
+        klog::verbose("peer", "discovery: peer #{} found on port {}", found.size() + 1, a.port);
         found.push_back(std::move(a));
         return found.size() < PEERS_MAX;
     }
@@ -45,11 +50,14 @@ std::vector<PeerAddress> find_peers(lantern::UdpSocket& socket, const std::strin
     lantern::DiscoveryOptions options;
     options.address = "255.255.255.255";
     options.peers   = true;
+    klog::debug("peer", "discovery: broadcast");
     (void)lantern::discover(socket, options, collect);
     if (collect.found.empty() && !directed.empty() && directed != options.address) {
+        klog::debug("peer", "discovery: nothing on the global broadcast, trying the directed one");
         options.address = directed;
         (void)lantern::discover(socket, options, collect);
     }
+    klog::debug("peer", "discovery: {} peers found", collect.found.size());
     return std::move(collect.found);
 }
 

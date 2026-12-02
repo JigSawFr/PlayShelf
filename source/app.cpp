@@ -13,6 +13,7 @@
 #include "core/write_guard.h"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 
 #ifndef APP_VERSION
 #define APP_VERSION "0.0.0-dev"
@@ -31,12 +32,16 @@ static bool     s_dev_session = false;
 
 bool init()
 {
+    klog::debug("app", "init: install services are opened on demand");
     // Nothing to probe yet: the install services (ncm, es, ns) are opened by
     // the install engine when it needs them.
     return true;
 }
 
-void shutdown() {}
+void shutdown()
+{
+    klog::debug("app", "shutdown");
+}
 
 uint32_t init_result() { return 0; }
 
@@ -76,12 +81,16 @@ void set_self_path(const char* argv0)
     // hbloader passes "sdmc:/switch/…/x.nro"; anything else (nxlink's
     // "sdmc:/switch/.overlays…", a missing argv) is not a file to replace.
     s_self_path.clear();
-    if (!argv0) return;
+    if (!argv0) {
+        klog::debug("app", "no argv[0]: no file to replace on update");
+        return;
+    }
     const std::string path = argv0;
     const std::string prefix = "sdmc:/", suffix = ".nro";
     if (path.size() > prefix.size() + suffix.size() && text::starts_with(path, prefix) &&
         text::ends_with(path, suffix))
         s_self_path = path.substr(prefix.size() - 1);
+    klog::debug("app", "started from {}", s_self_path.empty() ? "an unknown place (not a .nro on the SD card)" : s_self_path);
 }
 namespace
 {
@@ -96,6 +105,7 @@ void set_open_route(int argc, char** argv)
     s_open_route.clear();
     if (bl_open_route(argc, argv, route, sizeof(route)) && tabs::position_of(std::string("tab/") + route) >= 0)
         s_open_route = route;
+    klog::debug("app", "{} argument(s), open route \"{}\"", argc, s_open_route);
 }
 
 const char* repo_url()         { return "https://github.com/JigSawFr/PlayShelf"; }
@@ -116,7 +126,11 @@ bool in_focus()
 }
 
 bool read_only()            { return core_read_only(); }
-void set_read_only(bool on) { core_set_read_only(on); }
+void set_read_only(bool on)
+{
+    klog::info("app", "read-only mode {}", on ? "on" : "off");
+    core_set_read_only(on);
+}
 
 bool dev_mode() { return s_dev_session || config::get().dev_mode; }
 
@@ -126,6 +140,7 @@ void set_dev_mode(bool on, bool persist, const std::string& saved_text, const st
     // the toasts before it may tell otherwise.
     if (on != dev_mode())
         aurore::Logger::info("developer mode: {}{}", on ? "on" : "off", persist || !on ? "" : " (this session)");
+    klog::debug("app", "developer mode {} (saved: {})", on ? "on" : "off", persist || !on);
     s_dev_session = on;
     if (persist || !on) {
         config::get().dev_mode = on;

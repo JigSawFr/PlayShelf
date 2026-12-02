@@ -5,6 +5,7 @@
 #include <aurore/extern/nlohmann/json.hpp>
 
 #include "library/signals.hpp"
+#include "util/klog.hpp"
 
 namespace library
 {
@@ -36,14 +37,26 @@ bool ChangeBook::from_json(const std::string& text)
     this->moved.clear();
     this->day.clear();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA) return false;
+    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA) {
+        klog::warn("insights", "changes: unreadable or of another schema ({} bytes)", text.size());
+        return false;
+    }
     const auto generated = root.find("generated");
-    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) return false;
+    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) {
+        klog::warn("insights", "changes: no valid generation day");
+        return false;
+    }
     this->day = generated->get<std::string>();
     const auto platforms = root.find("platforms");
-    if (platforms == root.end() || !platforms->is_object()) return true;
+    if (platforms == root.end() || !platforms->is_object()) {
+        klog::debug("insights", "changes: no platforms section");
+        return true;
+    }
     const auto sw = platforms->find("switch");
-    if (sw == platforms->end() || !sw->is_object()) return true;
+    if (sw == platforms->end() || !sw->is_object()) {
+        klog::debug("insights", "changes: no switch section");
+        return true;
+    }
     if (const auto o = sw->find("out_today"); o != sw->end()) ids_of(*o, this->out);
     if (const auto n = sw->find("new"); n != sw->end() && n->is_array()) {
         std::unordered_set<uint64_t> once;
@@ -62,6 +75,8 @@ bool ChangeBook::from_json(const std::string& text)
             if (id && once.insert(id).second) this->moved.push_back({ id, { v[1].get<int>(), v[2].get<int>() } });
         }
     }
+    klog::debug("insights", "changes read ({}): {} out today, {} new, {} trends", this->day, this->out.size(),
+                this->fresh.size(), this->moved.size());
     return true;
 }
 

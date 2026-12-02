@@ -12,7 +12,6 @@
 #include "action/github_login_flow.hpp"
 #include "action/compress_flow.hpp"
 #include "action/install_flow.hpp"
-#include "action/log_prune_flow.hpp"
 #include "action/upload_flow.hpp"
 #include "activity/diagnostic_activity.hpp"
 #include "app.hpp"
@@ -26,42 +25,6 @@
 #include "util/paths.hpp"
 
 using namespace aurore::literals;
-
-namespace
-{
-// The limits of the reports and crash files kept (config logs_keep*).
-std::string logs_keep_text(int n)
-{
-    return n == 0 ? "playshelf/tools/logs_keep_all"_i18n : aurore::getStr("playshelf/tools/logs_keep_n", n);
-}
-std::string logs_days_text(int n)
-{
-    return n == 0 ? "playshelf/tools/logs_days_never"_i18n : aurore::getStr("playshelf/tools/logs_days_n", n);
-}
-std::string logs_mb_text(int n)
-{
-    return n == 0 ? "playshelf/common/no_limit"_i18n : kit_text::str("dev/size_mb", n);
-}
-
-// A picker over `values` for `field`; the limits apply at once.
-template <size_t N>
-void pick_limit(const std::string& title, const int (&values)[N], int& field, std::string (*text)(int),
-                std::function<void()> done)
-{
-    std::vector<std::string> labels;
-    int selected = 0;
-    for (size_t i = 0; i < N; i++) {
-        labels.push_back(text(values[i]));
-        if (values[i] == field) selected = (int)i;
-    }
-    ui::pick(title, labels, selected, [&values, &field, done](int i) {
-        field = values[i];
-        ui::save_config();
-        log_prune_flow::run();
-        done();
-    });
-}
-}   // namespace
 
 HelpTab::HelpTab()
     : TabBase("xml/tab/help.xml", false)
@@ -89,25 +52,6 @@ HelpTab::HelpTab()
     // mode), and to a developer, whose builds need it.
     github->registerClickAction([this](aurore::View*) {
         github_login_flow::open(this->refresher());
-        return true;
-    });
-
-    // Only the SD card: also offered in read-only mode.
-    logs_note->setSingleLine(false);
-    logs_note->setText(aurore::getStr("playshelf/tools/logs_note", paths::logs_dir()));
-    logs_keep->registerClickAction([this](aurore::View*) {
-        pick_limit("playshelf/tools/logs_keep"_i18n, config::LOGS_KEEP, config::get().logs_keep, logs_keep_text,
-                   this->refresher());
-        return true;
-    });
-    logs_keep_days->registerClickAction([this](aurore::View*) {
-        pick_limit("playshelf/tools/logs_keep_days"_i18n, config::LOGS_KEEP_DAYS, config::get().logs_keep_days,
-                   logs_days_text, this->refresher());
-        return true;
-    });
-    logs_keep_mb->registerClickAction([this](aurore::View*) {
-        pick_limit("playshelf/tools/logs_keep_mb"_i18n, config::LOGS_KEEP_MB, config::get().logs_keep_mb, logs_mb_text,
-                   this->refresher());
         return true;
     });
 
@@ -195,8 +139,7 @@ HelpTab::HelpTab()
     cadran::List list(this, true);
     list.tiles({ { "hp_upload", "upload" } }, false);
     list.apply({ { "hp_export", "file" }, { "hp_github", "user" }, { "hp_mode", "gamepad" }, { "hp_data", "folder" },
-                 { "hp_logs_keep", "folder" }, { "hp_logs_keep_days", "calendar" },
-                 { "hp_logs_keep_mb", "save" }, { "hp_dev_mode", "code" }, { "hp_dev_read_only", "eye" },
+                 { "hp_dev_mode", "code" }, { "hp_dev_read_only", "eye" },
                  { "hp_dev_frame_stats", "activity" }, { "hp_dev_glow", "sparkle" }, { "hp_dev_cpu_boost", "bolt" },
                  { "hp_dev_crypto", "lock" }, { "hp_dev_crypto_bench", "activity" },
                  { "hp_dev_clear_cache", "trash" }, { "hp_dev_clear_logs", "trash" },
@@ -212,9 +155,6 @@ void HelpTab::refresh()
     sysinfo_get(&si);
     mode->setDetailText(si.applet_mode ? "playshelf/tools/mode_applet"_i18n : "playshelf/tools/mode_app"_i18n);
     data->setDetailText(paths::data_dir());
-    logs_keep->setDetailText(logs_keep_text(cfg.logs_keep));
-    logs_keep_days->setDetailText(logs_days_text(cfg.logs_keep_days));
-    logs_keep_mb->setDetailText(logs_mb_text(cfg.logs_keep_mb));
     const bool ro  = app::read_only();
     const bool dev = app::dev_mode();
     dev_mode->setOn(dev, false);

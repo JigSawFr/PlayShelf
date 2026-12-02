@@ -3,17 +3,34 @@
 
 #include <cctype>
 
+#include "util/klog.hpp"
+
 namespace library
 {
 
 std::string choose_endpoint(const Endpoints& e, const std::function<bool(const std::string&)>& answers)
 {
-    if (e.lan_url.empty()) return e.wan_url;
-    if (e.wan_url.empty()) return e.lan_url;
+    if (e.lan_url.empty()) {
+        klog::verbose("library", "endpoint: only the wan address is set");
+        return e.wan_url;
+    }
+    if (e.wan_url.empty()) {
+        klog::verbose("library", "endpoint: only the lan address is set");
+        return e.lan_url;
+    }
     switch (e.connection) {
-    case Connection::Lan: return e.lan_url;
-    case Connection::Wan: return e.wan_url;
-    case Connection::Auto: return answers && answers(e.lan_url) ? e.lan_url : e.wan_url;
+    case Connection::Lan:
+        klog::debug("library", "endpoint: lan, forced by the server's setting");
+        return e.lan_url;
+    case Connection::Wan:
+        klog::debug("library", "endpoint: wan, forced by the server's setting");
+        return e.wan_url;
+    case Connection::Auto: {
+        const bool lan = answers && answers(e.lan_url);
+        klog::debug("library", "endpoint: auto, {} chosen ({})", lan ? "lan" : "wan",
+                    lan ? "the lan address answered" : "the lan address did not answer");
+        return lan ? e.lan_url : e.wan_url;
+    }
     }
     return e.wan_url;
 }

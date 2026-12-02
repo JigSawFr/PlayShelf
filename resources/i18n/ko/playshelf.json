@@ -286,7 +286,6 @@
     },
     "tools": {
         "section_diag": "진단",
-        "section_reports": "보고서",
         "export": "진단 보고서 내보내기",
         "export_note": "{}에 저장했습니다. 버그 신고에 첨부하세요. 일련번호는 절대 포함되지 않습니다.",
         "section_start": "시작하기",
@@ -344,7 +343,8 @@
             "full": "항상 전체",
             "auto": "자동: TV에서는 전체",
             "reduced": "움직임 줄이기"
-        }
+        },
+        "section_logs": "로그"
     },
     "update": {
         "title": "업데이트 가능"
@@ -915,5 +915,36 @@
         "title": "Compress an installed game",
         "which": "Compress which game?",
         "with_update": ", with the installed update merged in"
+    },
+    "logs": {
+        "level": "로그 수준",
+        "level_values": {
+            "error": "오류",
+            "warn": "경고",
+            "info": "정보",
+            "debug": "디버그",
+            "verbose": "상세"
+        },
+        "detail_values": {
+            "error": "실패만",
+            "warn": "실패와 문제가 있던 단계",
+            "info": "일어나는 일을 실시간으로 (기본)",
+            "debug": "단계와 소요 시간, 코드",
+            "verbose": "모든 교환과 값"
+        },
+        "max_kb": "로그 파일 크기",
+        "size_kb": "{} KB",
+        "size_mb": "{} MB",
+        "keep_files": "보관할 이전 파일 수",
+        "files_n": "{}"
+    },
+    "journal": {
+        "title": "로그",
+        "open": "로그 열기",
+        "level": "수준",
+        "module": "모듈",
+        "all_modules": "모든 모듈",
+        "empty": "이 수준의 로그가 없습니다.",
+        "count": "{}줄"
     }
 }

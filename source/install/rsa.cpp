@@ -2,8 +2,10 @@
 #include "install/rsa.hpp"
 
 #include <array>
+#include <chrono>
 #include <cstring>
 
+#include "util/klog.hpp"
 #include "util/sha256.hpp"
 
 namespace install
@@ -120,10 +122,18 @@ void mgf1_xor(uint8_t* out, size_t size, const uint8_t seed[32])
 
 bool rsa2048_pss_sha256_verify(std::span<const uint8_t> msg, const uint8_t signature[256], const uint8_t modulus[256])
 {
+    const auto started = std::chrono::steady_clock::now();
+    klog::debug("nca", "RSA-2048 PSS verify of {} bytes", msg.size());
     const Big n = from_bytes(modulus);
     const Big s = from_bytes(signature);
-    if ((n[0] & 1) == 0 || (n[LIMBS - 1] >> 31) == 0) return false;   // an odd 2048-bit modulus only
-    if (!less(s, n)) return false;
+    if ((n[0] & 1) == 0 || (n[LIMBS - 1] >> 31) == 0) {   // an odd 2048-bit modulus only
+        klog::warn("nca", "RSA verify: the modulus is not an odd 2048-bit number");
+        return false;
+    }
+    if (!less(s, n)) {
+        klog::debug("nca", "RSA verify: signature is not below the modulus");
+        return false;
+    }
 
     // n0 = -n^-1 mod 2^32 (Newton: each step doubles the bits right).
     uint32_t inv = 1;
@@ -145,15 +155,24 @@ bool rsa2048_pss_sha256_verify(std::span<const uint8_t> msg, const uint8_t signa
     // EMSA-PSS: emBits 2047, so the 256 bytes' top bit is zero.
     uint8_t em[256];
     to_bytes(x, em);
-    if (em[255] != 0xbc || (em[0] & 0x80)) return false;
+    if (em[255] != 0xbc || (em[0] & 0x80)) {
+        klog::debug("nca", "RSA verify: no PSS trailer in the recovered block");
+        return false;
+    }
     constexpr size_t H = 32, SALT = 32, DB = 256 - H - 1;
     uint8_t          hash[H];
     std::memcpy(hash, em + DB, H);
     mgf1_xor(em, DB, hash);
     em[0] &= 0x7f;
     for (size_t i = 0; i < DB - SALT - 1; i++)
-        if (em[i] != 0) return false;
-    if (em[DB - SALT - 1] != 0x01) return false;
+        if (em[i] != 0) {
+            klog::debug("nca", "RSA verify: non-zero padding in the recovered block");
+            return false;
+        }
+    if (em[DB - SALT - 1] != 0x01) {
+        klog::debug("nca", "RSA verify: no salt marker in the recovered block");
+        return false;
+    }
 
     Sha256 m;
     m.update(msg);
@@ -164,7 +183,11 @@ bool rsa2048_pss_sha256_verify(std::span<const uint8_t> msg, const uint8_t signa
     check.update(mhash);
     check.update({em + DB - SALT, SALT});
     const auto expect = check.digest();
-    return std::memcmp(expect.data(), hash, H) == 0;
+    const bool ok = std::memcmp(expect.data(), hash, H) == 0;
+    klog::debug("nca", "RSA verify: {} in {} ms", ok ? "valid" : "hash mismatch",
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started)
+                    .count());
+    return ok;
 }
 
 }   // namespace install

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <format>
 #include <aurore.hpp>
 #include <map>
@@ -19,6 +20,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/cpu_boost.hpp"
+#include "util/klog.hpp"
 #include "util/title_id.hpp"
 
 using namespace aurore::literals;
@@ -76,6 +78,7 @@ class Progress
     {
         const int now = total ? (int)std::min<uint64_t>(100, done * 100 / total) : 0;
         if (now == this->percent.exchange(now)) return;
+        klog::verbose("install", "progress {}% ({} / {} byte(s))", now, done, total);
         aurore::sync([this, done, total]() { this->show(done, total); });
     }
 
@@ -116,6 +119,7 @@ class Progress
     void cancel()
     {
         if (!this->dialog) return;
+        klog::info("install", "cancel asked from the dialog");
         this->cancelled = true;
         this->close();
     }
@@ -154,23 +158,32 @@ Outcome install_one(const Package& p, install::SignaturePolicy policy, Progress&
 {
     using namespace install;
     Outcome    out;
+    const auto t_start = std::chrono::steady_clock::now();
+    klog::debug("install", "install_one: {}, {} header(s), pinned {}, policy {}", klog::url_label(p.url),
+                p.headers.size(),
+                !p.pin.empty(), policy == SignaturePolicy::Require ? "require" : "off");
     HttpSource src(p.url, p.headers, progress.cancel_flag(), p.pin);
     if (const Done opened = src.open(); !opened) {
+        klog::warn("install", "source not opened: {}", opened.error());
         out.why = opened.error();
         return out;
     }
+    klog::debug("install", "source opened: {} byte(s)", src.size());
     const auto pkg = package_open(src);
     if (!pkg) {
+        klog::warn("install", "package not opened: {}", pkg.error());
         out.why = pkg.error();
         return out;
     }
     CoreConsole console(CoreStorage_Sd);
     if (!console.ok()) {
+        klog::warn("install", "console storage not available: {}", console.error());
         out.why = console.error();
         return out;
     }
     const auto keys = core_keys();
     if (!keys) {
+        klog::warn("install", "keys not available: {}", keys.error());
         out.why = keys.error();
         return out;
     }
@@ -179,11 +192,14 @@ Outcome install_one(const Package& p, install::SignaturePolicy policy, Progress&
     cb.progress = [&progress](uint64_t done, uint64_t total, const std::string&) { progress.written(done, total); };
     Installer inst(src, *pkg, console, *keys, InstallOptions{policy, false}, cb);
     if (const Done prepared = inst.prepare(); !prepared) {
+        klog::warn("install", "install not prepared: {}", prepared.error());
         out.why = prepared.error();
         return out;
     }
     for (const TitlePlan& t : inst.plan())
         out.titles += (out.titles.empty() ? "" : ", ") + title_id::text(t.meta.title_id);
+    klog::debug("install", "plan: {} title(s) [{}], {} byte(s) to write", inst.plan().size(), out.titles,
+                inst.bytes_to_write());
     progress.written(0, inst.bytes_to_write());
     cpu_boost::Guard boost(config::get().cpu_boost);
     const Done ran = inst.run();
@@ -193,14 +209,23 @@ Outcome install_one(const Package& p, install::SignaturePolicy policy, Progress&
     out.compressed_content = out.unsigned_content && inst.stopped_at_compressed();
     if (out.ok) out.programs = inst.programs();
     out.written = inst.bytes_to_write();
+    klog::debug("install", "install_one {}: {} byte(s), {} ms", out.ok ? "ok" : out.why, out.written,
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t_start).count());
+    if (out.unsigned_content) klog::info("install", "stopped at content not signed by Nintendo (compressed {})",
+                                         out.compressed_content);
     return out;
 }
 
 // packages[first…] in one dialog, `policy` for each.
 void run(const std::vector<Package>& packages, size_t first, install::SignaturePolicy policy, const std::function<void()>& after)
 {
-    if (first >= packages.size()) return;
+    if (first >= packages.size()) {
+        klog::debug("install", "run: nothing to install (first {} of {})", first, packages.size());
+        return;
+    }
     const size_t count = packages.size();
+    klog::info("install", "installing {} package(s), from {}, policy {}", count - first, first + 1,
+               policy == install::SignaturePolicy::Require ? "require" : "off");
     auto         progress = std::make_shared<Progress>(packages[first].name);
     ui::in_background("install", [packages, first, count, policy, progress, after]() {
         size_t   i = first;
@@ -209,25 +234,32 @@ void run(const std::vector<Package>& packages, size_t first, install::SignatureP
         std::map<uint64_t, bool> programs;
         for (; i < count; i++) {
             const std::string name = packages[i].name;
+            klog::info("install", "package {}/{} starts", i + 1, count);
             const std::string step = count > 1 ? aurore::getStr("playshelf/install/step", i + 1, count) : "";
             aurore::sync([progress, name, step]() { progress->package(name, step); });
             progress->restart();
             o = install_one(packages[i], policy, *progress);
             if (!o.ok) break;
             written += o.written;
+            klog::debug("install", "package {}/{} done: {} byte(s), {} program(s)", i + 1, count, o.written,
+                        o.programs.size());
             programs.insert(o.programs.begin(), o.programs.end());
             aurore::Logger::info("install: {} installed ({} bytes)", name, o.written);
         }
         aurore::sync([packages, first, i, count, o, written, programs, progress, after]() {
             const bool cancelled = progress->was_cancelled();
             progress->close();
+            klog::debug("install", "batch ended at {}/{}: cancelled {}, ok {}", i, count, cancelled, o.ok);
             if (i >= count) {
+                klog::info("install", "all {} package(s) installed, {} byte(s)", count - first, written);
                 rebuilt::note(programs);
                 if (count == 1) ui::info(aurore::getStr("playshelf/install/done", packages[0].name, o.titles, mb_text(written)));
                 else ui::info(aurore::getStr("playshelf/install/done_many", count, mb_text(written)));
             } else if (cancelled) {
+                klog::info("install", "install cancelled at package {}/{}", i + 1, count);
                 ui::notify("playshelf/install/cancelled"_i18n);
             } else if (o.unsigned_content) {
+                klog::info("install", "package {}/{}: asking to go on without a Nintendo signature", i + 1, count);
                 // A content stored compressed and not signed by Nintendo is a game rebuilt
                 // for the console's own compression: the body says what that costs.
                 ui::confirm(o.compressed_content ? aurore::getStr("playshelf/install/rebuilt_body", o.why)
@@ -235,6 +267,7 @@ void run(const std::vector<Package>& packages, size_t first, install::SignatureP
                             "playshelf/install/unsigned_confirm"_i18n,
                             [packages, i, after]() { run(packages, i, install::SignaturePolicy::Off, after); });
             } else {
+                klog::error("install", "package {}/{} failed: {}", i + 1, count, o.why);
                 aurore::Logger::warning("install: {} failed: {}", packages[i].name, o.why);
                 ui::error(aurore::getStr("playshelf/install/failed", packages[i].name), o.why);
             }
@@ -246,20 +279,30 @@ void run(const std::vector<Package>& packages, size_t first, install::SignatureP
 
 void from_url()
 {
-    if (ui::refuse_read_only()) return;
+    klog::debug("install", "from_url asked");
+    if (ui::refuse_read_only()) {
+        klog::info("install", "from_url refused: read-only mode");
+        return;
+    }
     ui::prompt_text("playshelf/install/url_header"_i18n, s_last_url, 1024, [](const std::string& url) {
         if (!url.starts_with("https://") || url.size() <= 8) {
+            klog::warn("install", "address refused: not https ({} char(s))", url.size());
             ui::error("playshelf/install/https_only"_i18n);
             return;
         }
         s_last_url = url;
+        klog::info("install", "install from an address: {}", klog::url_label(url));
         run({ Package{ name_of(url), url, {}, "" } }, 0, install::SignaturePolicy::Require, nullptr);
     });
 }
 
 void install(const std::vector<Package>& packages, const std::function<void()>& after)
 {
-    if (ui::refuse_read_only()) return;
+    klog::debug("install", "install asked: {} package(s)", packages.size());
+    if (ui::refuse_read_only()) {
+        klog::info("install", "install refused: read-only mode");
+        return;
+    }
     run(packages, 0, install::SignaturePolicy::Require, after);
 }
 

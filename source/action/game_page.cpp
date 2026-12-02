@@ -10,14 +10,20 @@
 #include "action/services_flow.hpp"
 #include "activity/game_activity.hpp"
 #include "library/servers.hpp"
+#include "util/klog.hpp"
 
 namespace game_page
 {
 
 void open(const std::shared_ptr<const library_flow::Loaded>& data, size_t index)
 {
-    if (!data || index >= data->titles.size()) return;
+    if (!data || index >= data->titles.size()) {
+        klog::warn("library", "game page: no such title (index {}, {} loaded)", index, data ? data->titles.size() : 0);
+        return;
+    }
     const library::Title& t = data->titles[index];
+    klog::info("library", "game page opened: {:016X}", t.id);
+    klog::debug("library", "game page: index {} of {}", index, data->titles.size());
     GameActivity::Page    page;
     page.name = t.name;
     page.title_id = t.id;
@@ -35,6 +41,7 @@ void open(const std::shared_ptr<const library_flow::Loaded>& data, size_t index)
             if (i == index || !data->titles[i].id || !like(nlib_flow::facts(data->titles[i].id))) continue;
             out.push_back({ data->titles[i].name, icon_of(i), [data, i]() { open(data, i); } });
         }
+        klog::debug("library", "game page: {} other title(s) by the same filter", out.size());
         return out;
     };
     page.by_publisher = [others](const std::string& publisher) {
@@ -48,7 +55,10 @@ void open(const std::shared_ptr<const library_flow::Loaded>& data, size_t index)
     // A game of Atlas' on any server read, as one of the page's rows.
     auto other_of = [](uint64_t other, std::vector<GameActivity::Other>& out) {
         const insights::Pick p = insights::found_of(other);
-        if (!p.data) return;
+        if (!p.data) {
+            klog::verbose("library", "game page: {:016X} not on any server read", other);
+            return;
+        }
         const auto        found = p.data;
         const size_t      i = p.index;
         out.push_back({ p.title().name,
@@ -63,17 +73,22 @@ void open(const std::shared_ptr<const library_flow::Loaded>& data, size_t index)
         if (game != id) other_of(game, out);
         for (uint64_t e : editions->editions_of(game))
             if (e != id) other_of(e, out);
+        klog::debug("library", "game page: {:016X} has {} other edition(s)", id, out.size());
         return out;
     };
     // The other games of its series (Atlas' Wikidata id) this server has.
     page.series = [data, index, icon_of]() {
         std::vector<GameActivity::Other> out;
         const library::GameSignals* mine = popular_flow::signals()->find(data->titles[index].id);
-        if (!mine) return out;
+        if (!mine) {
+            klog::verbose("library", "game page: no series signals for {:016X}", data->titles[index].id);
+            return out;
+        }
         for (size_t i = 0; i < data->titles.size(); i++) {
             const library::GameSignals* g = i == index || !data->titles[i].id ? nullptr : popular_flow::signals()->find(data->titles[i].id);
             if (g && library::same_series(*mine, *g)) out.push_back({ data->titles[i].name, icon_of(i), [data, i]() { open(data, i); } });
         }
+        klog::debug("library", "game page: {} title(s) in the same series", out.size());
         return out;
     };
     // The games most like it (Atlas), on any server read, the most
@@ -81,10 +96,14 @@ void open(const std::shared_ptr<const library_flow::Loaded>& data, size_t index)
     page.similar = [id = t.id, other_of]() {
         std::vector<GameActivity::Other> out;
         const library::SimilarBook::Row* row = popular_flow::similar()->find(id);
-        if (!row) return out;
+        if (!row) {
+            klog::verbose("library", "game page: no similar row for {:016X}", id);
+            return out;
+        }
         const auto editions = popular_flow::editions();
         for (const auto& [other, score] : *row)
             if (editions->game_of(other) != editions->game_of(id)) other_of(other, out);
+        klog::debug("library", "game page: {} similar title(s) for {:016X}", out.size(), id);
         return out;
     };
     GameActivity::show(std::move(page));

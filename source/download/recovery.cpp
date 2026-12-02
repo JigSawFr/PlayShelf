@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cctype>
 
+#include "util/klog.hpp"
+
 namespace download
 {
 namespace
@@ -44,7 +46,16 @@ std::string origin(const std::string& url)
 
 const char* const SERVER_GONE = "the library server was removed";
 
+static Cause classify(const std::string& why, bool unsigned_content);
+
 Cause cause_of(const std::string& why, bool unsigned_content)
+{
+    const Cause c = classify(why, unsigned_content);
+    klog::debug("download", "failure classified as {} (http status {})", cause_name(c), http_status(why));
+    return c;
+}
+
+static Cause classify(const std::string& why, bool unsigned_content)
 {
     if (unsigned_content) return Cause::Unsigned;
     if (why == SERVER_GONE) return Cause::ServerGone;
@@ -87,8 +98,16 @@ std::optional<int> retry_delay(Cause c, int attempts)
 {
     static const int DELAYS[RETRIES] = { 10, 30, 120 };
     if (attempts < 0) attempts = 0;
-    if (c != Cause::Network && c != Cause::Server) return std::nullopt;
-    return attempts < RETRIES ? std::optional<int>(DELAYS[attempts]) : std::nullopt;
+    if (c != Cause::Network && c != Cause::Server) {
+        klog::verbose("download", "retry: none for a {} failure", cause_name(c));
+        return std::nullopt;
+    }
+    if (attempts >= RETRIES) {
+        klog::debug("download", "retry: {} attempts made, giving up", attempts);
+        return std::nullopt;
+    }
+    klog::debug("download", "retry: attempt {} of {} in {} s ({} failure)", attempts + 1, RETRIES, DELAYS[attempts], cause_name(c));
+    return std::optional<int>(DELAYS[attempts]);
 }
 
 std::vector<Remedy> remedies(Cause c, const Situation& s)
@@ -129,13 +148,22 @@ std::vector<Remedy> remedies(Cause c, const Situation& s)
 std::string rebase(const std::string& url, const std::string& from, const std::string& to)
 {
     const std::string f = trimmed(from), t = trimmed(to);
-    if (f.empty() || t.empty() || origin(f).empty() || origin(t).empty()) return "";
+    if (f.empty() || t.empty() || origin(f).empty() || origin(t).empty()) {
+        klog::debug("download", "rebase: an address is empty or has no origin");
+        return "";
+    }
     // Under the address with its path: the rest kept.
-    if (lower(url.substr(0, f.size())) == lower(f) && (url.size() == f.size() || url[f.size()] == '/'))
+    if (lower(url.substr(0, f.size())) == lower(f) && (url.size() == f.size() || url[f.size()] == '/')) {
+        klog::verbose("download", "rebase: under the old address, path kept");
         return t + url.substr(f.size());
+    }
     // Else the same host, another path: its origin swapped.
     const std::string o = origin(url);
-    if (o.empty() || o != origin(f)) return "";
+    if (o.empty() || o != origin(f)) {
+        klog::debug("download", "rebase: the address is not on the old origin");
+        return "";
+    }
+    klog::verbose("download", "rebase: same origin, origin swapped");
     return origin(t) + url.substr(o.size());
 }
 
@@ -144,19 +172,30 @@ bool installed_already(const Job& job, const std::map<uint64_t, uint32_t>& insta
     if (!job.title_id || job.force) return false;
     const auto it = installed.find(job.title_id);
     if (it == installed.end()) return false;
-    return !job.version || it->second >= *job.version;
+    const bool done = !job.version || it->second >= *job.version;
+    klog::debug("download", "installed already? {:016X}: installed v{}, wanted {} -> {}", job.title_id, it->second,
+                job.version ? (long long)*job.version : -1LL, done);
+    return done;
 }
 
 long find_again(const Job& job, const std::vector<library::Item>& items)
 {
-    if (!job.title_id) return -1;
+    if (!job.title_id) {
+        klog::debug("download", "find again: the job has no title id");
+        return -1;
+    }
     long by_name = -1;
     for (size_t i = 0; i < items.size(); i++) {
         const library::Item& it = items[i];
         if (it.title_id != job.title_id || it.url.empty()) continue;
-        if (job.version && it.has_version && it.version == *job.version) return (long)i;
+        if (job.version && it.has_version && it.version == *job.version) {
+            klog::debug("download", "find again: {:016X} v{} found at item {}", job.title_id, it.version, i);
+            return (long)i;
+        }
         if (!job.version && by_name < 0) by_name = (long)i;
     }
+    klog::debug("download", "find again: {:016X} {} among {} items", job.title_id, by_name >= 0 ? "found without a version" : "not found",
+                items.size());
     return by_name;
 }
 

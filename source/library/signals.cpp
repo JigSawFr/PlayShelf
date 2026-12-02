@@ -3,9 +3,12 @@
 #include "library/atlas.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 #include <aurore/extern/nlohmann/json.hpp>
+
+#include "util/klog.hpp"
 
 namespace library
 {
@@ -120,10 +123,17 @@ bool SignalBook::from_json(const std::string& text)
 {
     this->games.clear();
     this->day.clear();
+    const auto           t0 = std::chrono::steady_clock::now();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object()) return false;
+    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object()) {
+        klog::warn("insights", "signals: unreadable or of another schema ({} bytes)", text.size());
+        return false;
+    }
     const auto generated = root.find("generated");
-    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) return false;
+    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) {
+        klog::warn("insights", "signals: no valid generation day");
+        return false;
+    }
     for (const auto& [key, value] : root["games"].items()) {
         if (this->games.size() >= MAX_GAMES) break;
         const uint64_t id = base_id_of(key);
@@ -169,6 +179,8 @@ bool SignalBook::from_json(const std::string& text)
         this->games[id] = std::move(g);
     }
     this->day = generated->get<std::string>();
+    klog::debug("insights", "signals read ({}): {} games, {} bytes in {} ms", this->day, this->games.size(), text.size(),
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
@@ -182,10 +194,17 @@ bool SimilarBook::from_json(const std::string& text)
 {
     this->games.clear();
     this->day.clear();
+    const auto           t0 = std::chrono::steady_clock::now();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object()) return false;
+    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object()) {
+        klog::warn("insights", "similar: unreadable or of another schema ({} bytes)", text.size());
+        return false;
+    }
     const auto generated = root.find("generated");
-    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) return false;
+    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) {
+        klog::warn("insights", "similar: no valid generation day");
+        return false;
+    }
     for (const auto& [key, value] : root["games"].items()) {
         if (this->games.size() >= MAX_GAMES) break;
         const uint64_t id = base_id_of(key);
@@ -202,6 +221,8 @@ bool SimilarBook::from_json(const std::string& text)
         if (!row.empty()) this->games[id] = std::move(row);
     }
     this->day = generated->get<std::string>();
+    klog::debug("insights", "similar read ({}): {} games, {} bytes in {} ms", this->day, this->games.size(), text.size(),
+                (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 
@@ -226,10 +247,17 @@ bool EditionBook::from_json(const std::string& text)
     this->to_game.clear();
     this->of_game.clear();
     this->day.clear();
+    const auto           t0 = std::chrono::steady_clock::now();
     const nlohmann::json root = nlohmann::json::parse(text, nullptr, false);
-    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object()) return false;
+    if (!root.is_object() || root.value("schema", 0) != ATLAS_SCHEMA || !root.contains("games") || !root["games"].is_object()) {
+        klog::warn("insights", "editions: unreadable or of another schema ({} bytes)", text.size());
+        return false;
+    }
     const auto generated = root.find("generated");
-    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) return false;
+    if (generated == root.end() || !generated->is_string() || !is_day(generated->get<std::string>())) {
+        klog::warn("insights", "editions: no valid generation day");
+        return false;
+    }
     for (const auto& [key, value] : root["games"].items()) {
         if (this->to_game.size() >= MAX_GAMES) break;
         const uint64_t edition = base_id_of(key);
@@ -247,6 +275,8 @@ bool EditionBook::from_json(const std::string& text)
         if (edition != game) this->of_game[game].push_back(edition);
     for (auto& [game, editions] : this->of_game) std::sort(editions.begin(), editions.end());
     this->day = generated->get<std::string>();
+    klog::debug("insights", "editions read ({}): {} editions of {} games, {} bytes in {} ms", this->day, this->to_game.size(),
+                this->of_game.size(), text.size(), (long long)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     return true;
 }
 

@@ -13,6 +13,7 @@
 #include "ui/app_hooks.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 #include "util/listeners.hpp"
 #include "util/paths.hpp"
 
@@ -43,10 +44,17 @@ void write_shared(const char* what, const std::string& file, std::function<std::
         std::string before;
         paths::read_file(file, before);
         const std::string text = make(before);
-        if (text.empty()) return;
+        if (text.empty()) {
+            klog::verbose("notices", "shared file {}: unchanged ({} bytes before)", file, before.size());
+            return;
+        }
         std::string why = "cannot make its folder";
-        if (!paths::ensure_dir(file.substr(0, file.rfind('/'))) || !paths::atomic_write(file, text, &why))
+        if (!paths::ensure_dir(file.substr(0, file.rfind('/'))) || !paths::atomic_write(file, text, &why)) {
             aurore::Logger::warning("{} not saved: {}", file, why);
+            klog::warn("notices", "shared file {} not saved: {}", file, why);
+        } else {
+            klog::debug("notices", "shared file {} written: {} -> {} bytes", file, before.size(), text.size());
+        }
     }, file);
 }
 
@@ -57,6 +65,7 @@ void write_shared_bell()
     for (const notice_logic::Item& i : s_store.visible())
         entries.push_back({ i.id, i.level == Level::Action, i.title, i.detail, notice_logic::route_of(i.id) });
     const std::string lang = aurore::Application::getLocale(), nro = app::self_path();
+    klog::debug("notices", "shared bell: {} visible notice(s), locale {}", entries.size(), lang);
     write_shared("shared bell", shared_bell_logic::file(paths::sd_root()), [entries, lang, nro](const std::string& before) {
         return shared_bell_logic::text(entries, lang, nro, before, (int64_t)std::time(nullptr));
     });
@@ -64,6 +73,8 @@ void write_shared_bell()
 
 void tell()
 {
+    klog::verbose("notices", "changed: {} action, {} info, published={}", s_store.action_count(), s_store.info_count(),
+                  s_published);
     if (s_published) write_shared_bell();
     s_listeners.notify();
 }
@@ -71,7 +82,11 @@ void tell()
 // What was put away, written off the UI thread.
 void save_read()
 {
-    if (s_newer) return;
+    if (s_newer) {
+        klog::warn("notices", "read keys not saved: the file is from a newer build");
+        return;
+    }
+    klog::debug("notices", "save: read keys queued");
     ui::save_later("notices", read_file_path(), notice_logic::keys_text(s_store.read_keys()));
 }
 }   // namespace
@@ -83,6 +98,9 @@ void start()
         s_newer = notice_logic::keys_newer(text);
         if (s_newer) aurore::Logger::warning("notices: {} is from a newer PlayShelf, left as it is", read_file_path());
         s_store.set_read(notice_logic::keys_of(text));
+        klog::debug("notices", "start: read keys loaded from {} bytes (newer build: {})", text.size(), s_newer);
+    } else {
+        klog::debug("notices", "start: no read keys file");
     }
 
     ui::app_hooks::Hooks& a = ui::app_hooks::get();
@@ -97,18 +115,27 @@ void set(const std::string& id, Level level, const std::string& title, const std
          const std::string& action_label, std::function<void()> action)
 {
     s_actions[id] = Entry{ {}, action_label, std::move(action) };
-    if (s_store.set(id, level, title, detail)) tell();
+    const bool changed = s_store.set(id, level, title, detail);
+    klog::debug("notices", "set '{}': {}, {}", id, level == Level::Action ? "action" : "info",
+                changed ? "new or changed" : "unchanged");
+    if (changed) tell();
 }
 
 void clear(const std::string& id)
 {
     s_actions.erase(id);
-    if (s_store.clear(id)) tell();
+    const bool changed = s_store.clear(id);
+    klog::debug("notices", "clear '{}': {}", id, changed ? "removed" : "was not there");
+    if (changed) tell();
 }
 
 void dismiss(const std::string& id)
 {
-    if (!s_store.dismiss(id)) return;
+    if (!s_store.dismiss(id)) {
+        klog::debug("notices", "dismiss '{}': nothing to dismiss", id);
+        return;
+    }
+    klog::info("notices", "dismissed '{}'", id);
     save_read();
     tell();
 }
@@ -118,6 +145,7 @@ void dismiss_all()
     bool any = false;
     for (const notice_logic::Item& i : s_store.visible())
         if (i.level == Level::Info) any |= s_store.dismiss(i.id);
+    klog::info("notices", "dismiss all info notices: {}", any ? "done" : "none to dismiss");
     if (!any) return;
     save_read();
     tell();
@@ -161,7 +189,10 @@ void count_others()
         for (const auto& other : shared_bell_logic::others(paths::sd_root(), aurore::Application::getLocale(),
                                                            (int64_t)std::time(nullptr)))
             for (const auto& n : other.notices) count += n.attention;
+    klog::verbose("notices", "others: {} needing attention (was {}, enabled={})", count, s_others,
+                  config::get().notices_others);
     if (count == s_others) return;
+    klog::debug("notices", "others: attention count {} -> {}", s_others, count);
     s_others = count;
     s_listeners.notify();   // the bell's number: PlayShelf's own file is not written again
 }
@@ -169,6 +200,7 @@ void count_others()
 void publish()
 {
     s_published = true;
+    klog::info("notices", "publishing the bell and registry for the other Boreale apps (others polled every 60 s)");
     count_others();
     s_others_timer = std::make_unique<aurore::RepeatingTimer>();
     s_others_timer->setPeriod(60 * 1000);
@@ -185,6 +217,7 @@ void write_registry()
     if (!s_published) return;
     const std::string version = app::version(), nro = app::self_path();
     const int         publish = config::get().link_publish ? 1 : 0;
+    klog::debug("notices", "registry: version {}, link_publish {}", version, publish);
     write_shared("Boréale registry", shared_bell_logic::app_file(paths::sd_root()),
                  [version, nro, publish](const std::string& before) {
                      return shared_bell_logic::app_text(version, nro, before, publish);

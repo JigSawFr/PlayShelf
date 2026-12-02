@@ -2,6 +2,7 @@
 #include "tab/library_tab.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <numeric>
 #include <optional>
@@ -23,6 +24,7 @@
 #include "tab/filter_sheet.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 #include "util/title_id.hpp"
 #include "view/game_cell.hpp"
 #include "view/game_tile.hpp"
@@ -110,6 +112,7 @@ bool needs_facts()
 LibraryTab::LibraryTab()
     : TabBase("xml/tab/library.xml")
 {
+    klog::debug("library", "library tab built, homebrew view {}", s_homebrew);
     homebrew_panel = std::make_unique<HomebrewPanel>(homebrew, status);
     cadran::kit::Empty empty = cadran::kit::empty("shelf");
     empty.title->setText("playshelf/installed/empty_title"_i18n);
@@ -126,18 +129,22 @@ LibraryTab::LibraryTab()
     bar->addView(filter_cell);
     cadran::kit::wrap(bar);
     summary->registerClickAction([this](aurore::View*) {
+        klog::info("library", "A: summary pressed, refresh");
         this->refresh();
         return true;
     });
     filter_cell->registerClickAction([this](aurore::View*) {
+        klog::info("library", "A: filter and sort sheet");
         this->pick_filter();
         return true;
     });
     kind_cell->registerClickAction([this](aurore::View*) {
+        klog::info("library", "A: kind picker");
         this->pick_kind();
         return true;
     });
     more->registerClickAction([this](aurore::View*) {
+        klog::info("library", "A: more covers, {} of {} shown so far", this->built, this->entries.size());
         this->add_page();
         return true;
     });
@@ -150,6 +157,7 @@ LibraryTab::LibraryTab()
     this->listener = download_flow::listen(ui::guarded(this->alive, [this]() {
         const size_t n = installed_jobs();
         if (n == this->done_jobs || !this->shown()) return;
+        klog::debug("library", "installed downloads {} -> {}: games read again", this->done_jobs, n);
         this->done_jobs = n;
         this->refresh();
     }));
@@ -158,6 +166,7 @@ LibraryTab::LibraryTab()
     this->titledb_listener = titledb_flow::listen(ui::guarded(this->alive, [this]() {
         const int opened = titledb_flow::status().opened;
         if (opened == this->titledb_opened) return;
+        klog::debug("library", "title database opened {} -> {}: names read again", this->titledb_opened, opened);
         this->titledb_opened = opened;
         if (this->shown_games) this->show_games(this->shown_games);
     }));
@@ -169,6 +178,7 @@ LibraryTab::LibraryTab()
             if (e.name == title_id::text(e.game->game.id) && !nlib_flow::facts(e.game->game.id).name.empty())
                 return this->show_games(this->shown_games);
         // A filter or the order that needs the facts: the games again.
+        klog::verbose("library", "Nlib facts came, needed by the filter or order {}", needs_facts());
         if (needs_facts()) this->show_games(this->shown_games);
     }));
     // Atlas' games.json came after the list (fetched, or read from the
@@ -178,12 +188,15 @@ LibraryTab::LibraryTab()
         std::vector<uint64_t> unnamed;
         for (const Entry& e : this->entries)
             if (e.name == title_id::text(e.game->game.id)) unnamed.push_back(e.game->game.id);
-        if (library::names_any(*popular_flow::signals(), unnamed)) this->show_games(this->shown_games);
+        const bool named = library::names_any(*popular_flow::signals(), unnamed);
+        klog::verbose("library", "Atlas games came: {} unnamed game(s), named {}", unnamed.size(), named);
+        if (named) this->show_games(this->shown_games);
     }));
 }
 
 LibraryTab::~LibraryTab()
 {
+    klog::debug("library", "library tab deleted");
     download_flow::unlisten(this->listener);
     titledb_flow::unlisten(this->titledb_listener);
     nlib_flow::unlisten(this->nlib_listener);
@@ -192,12 +205,14 @@ LibraryTab::~LibraryTab()
 
 void LibraryTab::preset(library::Filter::State state)
 {
+    klog::info("library", "preset: filter state {}", (int)state);
     s_filter = library::Filter();
     s_filter.state = state;
 }
 
 void LibraryTab::preset_homebrew()
 {
+    klog::info("library", "preset: homebrew view");
     s_homebrew = true;
 }
 
@@ -208,6 +223,7 @@ aurore::View* LibraryTab::create()
 
 void LibraryTab::refresh()
 {
+    klog::debug("library", "refresh: {} view, order {}", s_homebrew ? "homebrew" : "games", std::to_underlying(s_order));
     download_flow::show_pill();
     homebrew_kind::show(kind_cell, s_homebrew);
     ui::set_visible_all({ { summary, !s_homebrew }, { homebrew, s_homebrew }, { status, s_homebrew } });
@@ -216,6 +232,7 @@ void LibraryTab::refresh()
         ui::set_visible_all({ { empty_box, false }, { filter_cell, false }, { grid, false }, { list_box, false }, { more, false } });
         const auto server = first_server();
         if (!server) {
+            klog::debug("library", "homebrew view: no paired server");
             ui::set_text(status, "playshelf/homebrew/no_server"_i18n);
             return;
         }
@@ -228,6 +245,7 @@ void LibraryTab::refresh()
     // A catalogue to compare the games with: the first server's when none
     // is read yet.
     const std::vector<library::Server> servers = library::load_servers();
+    klog::debug("library", "{} server(s), {} catalogue(s) read, loading {}", servers.size(), catalogues().size(), library_flow::loading());
     if (!servers.empty() && catalogues().empty() && !library_flow::loading())
         library_flow::load(servers.front(), ui::guarded(this->alive, [this](const std::shared_ptr<const library_flow::Loaded>& l, const std::string&) {
             if (l && this->shown_games) this->show_games(this->shown_games);
@@ -240,6 +258,8 @@ void LibraryTab::refresh()
 void LibraryTab::show_games(std::shared_ptr<const std::vector<installed_flow::Game>> games)
 {
     this->shown_games = std::move(games);
+    const auto started = std::chrono::steady_clock::now();
+    klog::debug("library", "showing {} console game(s)", this->shown_games ? this->shown_games->size() : 0);
     if (s_homebrew) return;   // the homebrew shown: the games are built when it is left
     const auto all = catalogues();
     this->entries.clear();
@@ -267,6 +287,7 @@ void LibraryTab::show_games(std::shared_ptr<const std::vector<installed_flow::Ga
         this->entries.push_back(std::move(e));
     }
     const size_t count = this->entries.size();
+    klog::debug("library", "{} game(s) matched against {} catalogue(s), {} with something to get", count, all.size(), to_get);
     // Those the filter keeps: by their facts, and by what a catalogue has
     // that the console has not.
     const auto signals = popular_flow::signals();
@@ -290,6 +311,7 @@ void LibraryTab::show_games(std::shared_ptr<const std::vector<installed_flow::Ga
                !(s_filter.state == library::Filter::State::NeverPlayed && (e.game->launches || e.game->play_s));
     };
     std::erase_if(this->entries, [&](const Entry& e) { return !kept(e); });
+    klog::debug("library", "filter \"{}\" keeps {} of {} game(s)", filter_sheet::summary(s_filter), this->entries.size(), count);
     // In the order chosen, by name after it. The keys are worked out once
     // per game: fold() allocates and facts() copies, which the comparisons
     // would do n·log n times.
@@ -341,11 +363,13 @@ void LibraryTab::show_games(std::shared_ptr<const std::vector<installed_flow::Ga
     sorted.reserve(this->entries.size());
     for (size_t i : order) sorted.push_back(std::move(this->entries[i]));
     this->entries = std::move(sorted);
+    klog::debug("library", "sorted {} game(s) by order {}", this->entries.size(), std::to_underlying(s_order));
     // The games' facts a filter or the order needs, asked meanwhile.
     if (needs_facts()) {
         std::vector<uint64_t> waiting;
         for (const installed_flow::Game& g : *this->shown_games)
             if (nlib_flow::waiting(g.game.id)) waiting.push_back(g.game.id);
+        klog::debug("library", "asking Nlib facts for {} game(s) the filter or order needs", waiting.size());
         nlib_flow::enrich(waiting);
     }
     const std::string filtered = filter_sheet::summary(s_filter);
@@ -378,6 +402,8 @@ void LibraryTab::show_games(std::shared_ptr<const std::vector<installed_flow::Ga
     this->built = 0;
     this->generation++;
     this->add_page();
+    klog::debug("library", "list built: {} game(s), {} view, {} ms", this->entries.size(), list ? "list" : "grid",
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
 }
 
 void LibraryTab::add_page()
@@ -449,6 +475,7 @@ void LibraryTab::add_page()
             library_icons::local(e.game->game.id, shown);
     }
     ui::set_visible(more, this->built < this->entries.size());
+    klog::debug("library", "page added: {} of {} cover(s) built", this->built, this->entries.size());
     // What Nlib API knows of the games just shown, gathered meanwhile (all
     // of them instead when a filter or the order needs it: show_games()).
     if (!needs_facts()) nlib_flow::enrich(shown_ids);
@@ -457,6 +484,7 @@ void LibraryTab::add_page()
 void LibraryTab::pick_kind()
 {
     homebrew_kind::pick(s_homebrew, ui::guarded(this->alive, [this](bool on) {
+                            klog::info("library", "kind chosen: {}", on ? "homebrew" : "games");
                             s_homebrew = on;
                             this->refresh();
                             // Back to the games: those already read, built again.
@@ -476,6 +504,7 @@ void LibraryTab::pick_filter()
         if (this->shown_games) this->show_games(this->shown_games);
     });
     order.pick = [again](int i) {
+        klog::info("library", "order {} -> {}", std::to_underlying(s_order), i);
         s_order = (Order)i;
         again();
     };
@@ -487,6 +516,7 @@ void LibraryTab::set_hints()
 
     const bool list = config::get().library_view == "list";
     auto       toggle = [this](aurore::View*) {
+        klog::info("library", "Y: view {} -> {}", config::get().library_view, config::get().library_view == "list" ? "grid" : "list");
         config::get().library_view = config::get().library_view == "list" ? "grid" : "list";
         ui::save_config();
         // On the next frame: the actions being run are this view's own,
@@ -507,18 +537,27 @@ void LibraryTab::set_hints()
 
 void LibraryTab::open(size_t i)
 {
-    if (i >= this->entries.size()) return;
+    if (i >= this->entries.size()) {
+        klog::debug("library", "open {} ignored: only {} game(s)", i, this->entries.size());
+        return;
+    }
     const Entry&      e = this->entries[i];
     const uint64_t    game_id = e.game->game.id;
+    klog::info("library", "A: game {:016X} opened, in a catalogue {}", game_id, e.data != nullptr);
     const std::string name = e.name;
     // Deleting it, asked first: its base game, update and add-ons; its
     // saves stay.
     std::vector<ui::Choice> lines;
     lines.emplace_back("playshelf/installed/delete"_i18n,
                       ui::guarded(this->alive, [this, game_id, name]() {
-                          if (ui::refuse_read_only()) return;
+                          klog::info("library", "action: delete {:016X}", game_id);
+                          if (ui::refuse_read_only()) {
+                              klog::warn("library", "delete of {:016X} refused: read-only mode", game_id);
+                              return;
+                          }
                           ui::confirm_danger(aurore::getStr("playshelf/installed/delete_body", name), "playshelf/installed/delete"_i18n,
                                              ui::guarded(this->alive, [this, game_id, name]() {
+                                                 klog::info("library", "delete of {:016X} confirmed", game_id);
                                                  installed_flow::remove(game_id, name, ui::guarded(this->alive,
                                                      [this](const std::shared_ptr<const std::vector<installed_flow::Game>>& games) {
                                                          this->show_games(games);

@@ -4,6 +4,7 @@
 #include <cctype>
 
 #include "util/json_util.hpp"
+#include "util/klog.hpp"
 
 namespace titledb
 {
@@ -46,17 +47,21 @@ bool pack(const nlohmann::json& j, const std::string& base, const char* name, Pa
     json_util::integer_at(j, "size", &size);
     if (!out->url.starts_with("https://")) {
         if (why) *why = std::string(name) + ": not an HTTPS address";
+        klog::warn("titledb", "manifest: {} pack is not an HTTPS address", name);
         return false;
     }
     if (!hex64(&out->sha256)) {
         if (why) *why = std::string(name) + ": no SHA-256";
+        klog::warn("titledb", "manifest: {} pack has no usable SHA-256", name);
         return false;
     }
     if (size <= 0 || (uint64_t)size > MAX_PACK) {
         if (why) *why = std::string(name) + ": no size";
+        klog::warn("titledb", "manifest: {} pack size {} is out of range", name, (long long)size);
         return false;
     }
     out->size = (uint64_t)size;
+    klog::verbose("titledb", "manifest: {} pack {} bytes at {}", name, out->size, klog::url_label(out->url));
     return true;
 }
 }   // namespace
@@ -81,6 +86,7 @@ bool parse_manifest(const std::string& text, const std::string& manifest_url, Ma
     nlohmann::json j;
     if (!json_util::parse(text, &j) || !j.is_object()) {
         if (why) *why = "not JSON";
+        klog::debug("titledb", "manifest: not JSON ({} bytes)", text.size());
         return false;
     }
     *out = {};
@@ -91,6 +97,7 @@ bool parse_manifest(const std::string& text, const std::string& manifest_url, Ma
     }
     if (out->version.empty() || out->version.size() > 64) {
         if (why) *why = "no version";
+        klog::warn("titledb", "manifest: no usable version");
         return false;
     }
     const nlohmann::json* files = json_util::object_at(j, "files");
@@ -98,11 +105,13 @@ bool parse_manifest(const std::string& text, const std::string& manifest_url, Ma
     const nlohmann::json* titles = first_object(in, { "titles.pack", "titles_pack", "titles" });
     if (!titles) {
         if (why) *why = "no titles pack";
+        klog::warn("titledb", "manifest: no titles pack listed");
         return false;
     }
     if (!pack(*titles, manifest_url, "titles", &out->titles, why)) return false;
     if (const nlohmann::json* icons = first_object(in, { "icons.pack", "icons_pack", "icons" }))
         if (!pack(*icons, manifest_url, "icons", &out->icons, why)) return false;
+    klog::debug("titledb", "manifest read: version {}, icons pack {}", out->version, out->icons.known() ? "listed" : "none");
     return true;
 }
 

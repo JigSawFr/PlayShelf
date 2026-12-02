@@ -45,4 +45,15 @@ A game known only by its file name takes its name and icon from the title databa
 
 A crash is saved as a crash file, which the next start says and offers to send.
 
+## The journal
+
+*Preferences › Logs* sets what PlayShelf writes down while it runs, in one file per start under `logs/sessions/` on the SD card:
+
+- **Journal level**: *Error*, *Warning* and *Info* (the default) are always offered. *Debug* (the steps, with their durations and codes) and *Verbose* (every exchange and value) appear with developer mode on; turning developer mode off brings the level back to *Info*. A bug report with Debug is far easier to read.
+- **Journal file size** (256 KB to 2 MB) and **Older parts kept** (1 to 10): a file that reaches its size is closed and a new one starts, the older ones beyond the number kept are deleted.
+- **Reports kept**, **Delete reports after** and **Space for reports**: how many diagnostic reports and crash files stay, by number, age and size.
+- **Open the journal** shows this start's lines as a terminal would: the time, a letter for the level, the module, the text, the newest at the bottom. **Y** chooses the level shown, **X** the module, **R** reads the file again.
+
+The journal never holds a password, a token or a link's query.
+
 Back to the [README](../README.md).

@@ -9,6 +9,7 @@
 
 #include "ui/ui.hpp"
 #include "util/config.hpp"
+#include "util/klog.hpp"
 #include "util/launcher.hpp"
 #include "util/paths.hpp"
 
@@ -19,7 +20,10 @@ namespace
 // The other Boréale homebrews' notices shown now.
 std::vector<shared_bell_logic::Other> others()
 {
-    if (!config::get().notices_others) return {};
+    if (!config::get().notices_others) {
+        klog::debug("notices", "other homebrews' notices are off");
+        return {};
+    }
     return shared_bell_logic::others(paths::sd_root(), aurore::Application::getLocale(), (int64_t)std::time(nullptr));
 }
 
@@ -41,6 +45,7 @@ aurore::Label* detail_label(const std::string& detail)
 
 NoticesActivity::~NoticesActivity()
 {
+    klog::debug("notices", "notices screen closed");
     *this->alive = false;
     notices::unlisten(this->listener);
 }
@@ -51,9 +56,11 @@ void NoticesActivity::open()
     aurore::Logger::info("notices: {} to do, {} for information, {} other homebrews", notices::action_count(),
                        notices::info_count(), from_others);
     if (notices::list().empty() && !from_others) {
+        klog::debug("notices", "nothing to show: not opening the screen");
         ui::notify("playshelf/notices/none"_i18n);
         return;
     }
+    klog::info("notices", "notices screen opened: {} entry(ies), {} other homebrew(s)", notices::list().size(), from_others);
     aurore::Application::pushActivity(new NoticesActivity());
 }
 
@@ -61,6 +68,7 @@ void NoticesActivity::onContentAvailable()
 {
     // Every entry for information put away at once.
     this->getContentView()->registerAction("playshelf/notices/read_all"_i18n, aurore::BUTTON_Y, [](aurore::View*) {
+        klog::info("notices", "Y: all notices put away");
         notices::dismiss_all();
         return true;
     });
@@ -75,7 +83,10 @@ void NoticesActivity::onContentAvailable()
         aurore::sync(ui::guarded(this->alive, [this]() {
             if (this->closing) return;
             if (ui::has_focus(this)) this->rebuild();
-            else this->stale = true;
+            else {
+                klog::debug("notices", "change under a dialog: rebuild when back");
+                this->stale = true;
+            }
         }));
     });
 }
@@ -83,6 +94,7 @@ void NoticesActivity::onContentAvailable()
 void NoticesActivity::onResume()
 {
     if (!this->stale) return;
+    klog::debug("notices", "notices screen resumed with a stale list");
     this->stale = false;
     aurore::sync(ui::guarded(this->alive, [this]() { if (!this->closing) this->rebuild(); }));
 }
@@ -101,6 +113,7 @@ aurore::DetailCell* NoticesActivity::entry_cell(const notices::Entry& e, bool to
     const auto action = e.action;
     cell->registerClickAction([this, id, todo, has_action, action](aurore::View*) {
         // Information acted on is read.
+        klog::info("notices", "A: notice {} chosen, {}", id, has_action ? "its action runs" : "no action");
         if (!todo) notices::dismiss(id);
         if (!has_action) return true;
         this->closing = true;
@@ -109,6 +122,7 @@ aurore::DetailCell* NoticesActivity::entry_cell(const notices::Entry& e, bool to
     });
     if (!todo)
         cell->registerAction("playshelf/notices/seen"_i18n, aurore::BUTTON_X, [id](aurore::View*) {
+            klog::info("notices", "X: notice {} put away", id);
             notices::dismiss(id);
             return true;
         });
@@ -132,6 +146,7 @@ aurore::DetailCell* NoticesActivity::other_cell(const shared_bell_logic::Other& 
             aurore::Application::quit();   // hbloader starts it as soon as PlayShelf exits
             return true;
         }
+        klog::warn("notices", "{} cannot be started from here: launch {}, nro \"{}\"", id, launcher::can_launch(), nro);
         ui::info(aurore::getStr("playshelf/notices/open_manual", name));
         return true;
     });
@@ -142,7 +157,9 @@ void NoticesActivity::rebuild()
 {
     const auto all = notices::list();
     const auto from_others = others();
+    klog::debug("notices", "rebuilding: {} entry(ies), {} other homebrew(s)", all.size(), from_others.size());
     if (all.empty() && from_others.empty()) {
+        klog::debug("notices", "no notice left: closing the screen");
         // Nothing left: back to the main screen, once.
         this->closing = true;
         aurore::Application::popActivity();
@@ -168,6 +185,7 @@ void NoticesActivity::rebuild()
             h->setMarginBottom(8);
             box->addView(h);
         }
+        klog::verbose("notices", "entry {}: {}", e.item.id, todo ? "to do" : "information");
         aurore::DetailCell* cell = this->entry_cell(e, todo);
         ids.push_back("notice_line_" + std::to_string(ids.size()));
         todo_of.push_back(todo);
@@ -218,6 +236,7 @@ void NoticesActivity::rebuild()
         if (todo_of[i])
             cadran::List::recolor_icon(static_cast<aurore::DetailCell*>(box->getView(ids[i])), nullptr, "cadran/amber",
                                        "cadran/amber_surf");
+    klog::debug("notices", "{} line(s) built", ids.size());
     root->addView(box);
     aurore::Application::giveFocus(first);
     if (this->content) root->removeView(this->content);

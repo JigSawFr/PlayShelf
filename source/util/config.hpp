@@ -81,10 +81,16 @@ inline constexpr const auto& TEXT_SIZES = ui::TEXT_SIZES;
 inline constexpr const auto& EFFECTS = ui::EFFECTS;
 // What start_tab may be, in the sidebar's order.
 constexpr const char* START_TABS[] = { "home", "library", "catalogue", "preferences", "about" };
-// What About › Help & diagnostics offers for the reports and crash files kept.
+// What Preferences › Logs offers for the reports and crash files kept.
 constexpr int LOGS_KEEP[]      = { 0, 5, 10, 20, 50 };
 constexpr int LOGS_KEEP_DAYS[] = { 0, 7, 30, 90, 365 };
 constexpr int LOGS_KEEP_MB[]   = { 0, 1, 5, 20 };
+// What Preferences › Logs offers for the journal's rotation: the size a file
+// is cut at (KB, boreale-link's 256-2048) and the older files kept (1-10).
+// What log_level may be, weakest threshold last (Debug and Verbose with developer mode).
+constexpr const char* LOG_LEVELS[] = { "error", "warn", "info", "debug", "verbose" };
+constexpr int LOG_MAX_KB[]     = { 256, 512, 1024, 2048 };
+constexpr int LOG_KEEP_FILES[] = { 1, 2, 3, 5, 10 };
 
 // What the last load() found. A config.json that is there but cannot be read
 // or parsed (not one wrong field: those keep their default alone) is put

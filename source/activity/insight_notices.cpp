@@ -17,6 +17,7 @@
 #include "activity/storage_activity.hpp"
 #include "activity/tabs.hpp"
 #include "library/news.hpp"
+#include "util/klog.hpp"
 #include "util/paths.hpp"
 #include "tab/library_tab.hpp"
 #include "ui/ui.hpp"
@@ -44,7 +45,11 @@ void read_told()
     if (s_told_read) return;
     s_told_read = true;
     std::string text;
-    if (!paths::read_file(told_file(), text) || text.empty()) return;
+    if (!paths::read_file(told_file(), text) || text.empty()) {
+        klog::debug("notices", "news.json absent or empty: nothing told yet");
+        return;
+    }
+    klog::debug("notices", "news.json read: {} byte(s)", text.size());
     if (library::TellBook::newer(text)) {
         aurore::Logger::warning("notices: {} is from a newer PlayShelf, left as it is", told_file());
         s_told_newer = true;
@@ -90,6 +95,8 @@ void library_with(library::Filter::State state)
 void publish(const insights::Snapshot& s)
 {
     const std::string see = "playshelf/notices/see"_i18n;
+    klog::debug("notices", "publishing: {} update(s), {} DLC(s), {} added, {} wished, {} missing", s.updates, s.dlcs, s.added.size(),
+                s.wished.size(), s.missing.size());
 
     // The updates to get: all at once, the most played game's first.
     if (s.updates) {
@@ -97,6 +104,7 @@ void publish(const insights::Snapshot& s)
         const auto installed = library_flow::installed();
         for (const insights::Pick& p : s.to_get)
             if (library::state_of(p.title(), p.data->fetch.catalog, *installed).update_available) with.push_back(p);
+        klog::debug("notices", "updates notice: {} to get, {} with an update to run", s.updates, with.size());
         notices::set("updates", notices::Level::Action,
                      count_text(s.updates, "playshelf/notices/updates_one", "playshelf/notices/updates"),
                      names(with, [](const insights::Pick& p) { return p.title().name; }), "playshelf/home/update_all"_i18n,
@@ -104,19 +112,21 @@ void publish(const insights::Snapshot& s)
     } else {
         notices::clear("updates");
     }
-    if (s.dlcs)
+    if (s.dlcs) {
+        klog::debug("notices", "DLC notice: {} missing", s.dlcs);
         notices::set("dlcs", notices::Level::Action, count_text(s.dlcs, "playshelf/notices/dlcs_one", "playshelf/notices/dlcs"), "",
                      see, []() { library_with(library::Filter::State::DlcsMissing); });
-    else
+    } else
         notices::clear("dlcs");
 
     // The games new on the servers: Home shows them.
-    if (!s.added.empty())
+    if (!s.added.empty()) {
+        klog::debug("notices", "new games notice: {} added", s.added.size());
         notices::set("new_games", notices::Level::Info,
                      count_text(s.added.size(), "playshelf/notices/new_games_one", "playshelf/notices/new_games"),
                      names(s.added, [](const insights::Pick& p) { return p.title().name; }), see,
                      []() { ui::open_tab(tabs::home); });
-    else
+    } else
         notices::clear("new_games");
 
     // The wishlist's games a server has, the console not.
@@ -127,12 +137,17 @@ void publish(const insights::Snapshot& s)
         wished.insert(id);
         const auto   data = w.found.data;
         const size_t index = w.found.index;
+        klog::verbose("notices", "wished {:016X} is on a server, not installed", w.id);
         notices::set(id, notices::Level::Action, aurore::getStr("playshelf/notices/wished", w.name, data->server.name),
                      "playshelf/notices/wished_detail"_i18n, see, [data, index]() { game_page::open(data, index); });
     }
     for (const std::string& id : s_wished)
-        if (!wished.contains(id)) notices::clear(id);
+        if (!wished.contains(id)) {
+            klog::verbose("notices", "wishlist notice {} cleared", id);
+            notices::clear(id);
+        }
     s_wished = wished;
+    klog::debug("notices", "{} wishlist notice(s)", wished.size());
 
     const auto changes = changes_flow::book();
     // From the last run of Atlas (changes.json), for the wishlist's games
@@ -149,14 +164,19 @@ void publish(const insights::Snapshot& s)
         if (data) open = [data, index]() { game_page::open(data, index); };
         if (changes->out_today(w.id)) {
             const std::string id = std::format("out.{:016x}.{}", w.id, run_day);
+            klog::verbose("notices", "wished {:016X} is out (run day {})", w.id, run_day);
             news.insert(id);
             notices::set(id, notices::Level::Info, aurore::getStr("playshelf/notices/out", w.name),
                          aurore::getStr("playshelf/notices/out_on", day_text(run_day)), data ? see : "", open);
         }
     }
     for (const std::string& id : s_news)
-        if (!news.contains(id)) notices::clear(id);
+        if (!news.contains(id)) {
+            klog::verbose("notices", "out notice {} cleared", id);
+            notices::clear(id);
+        }
     s_news = news;
+    klog::debug("notices", "run day {}: {} out notice(s)", run_day, news.size());
 
     // Beyond the wishlist (library/news): the games new on the Switch of a
     // series the console's or the wishlist's games are of, or much like one
@@ -172,6 +192,7 @@ void publish(const insights::Snapshot& s)
                                                        *popular_flow::editions(), s.owned, wished_ids, s_told)) {
             const bool        fresh = n.kind == library::NewsKind::New;
             const std::string id = std::format("{}.{:016x}.{}", fresh ? "atlas_new" : "trend", n.id, run_day);
+            klog::verbose("notices", "{} {:016X}, why {}", fresh ? "new game" : "trend", n.id, (int)n.why);
             atlas.insert(id);
             changed |= s_told.note(n.kind, n.id, run_day);
             const std::string     name = insights::name_of(n.id);
@@ -190,27 +211,33 @@ void publish(const insights::Snapshot& s)
             }
             notices::set(id, notices::Level::Info, title, detail, found.data ? see : "", open);
         }
+        klog::debug("notices", "atlas news: {} notice(s), told book changed {}, newer {}", atlas.size(), changed, s_told_newer);
         if (changed && !s_told_newer) ui::save_later("news", told_file(), s_told.to_json());
     }
     for (const std::string& id : s_atlas)
-        if (!atlas.contains(id)) notices::clear(id);
+        if (!atlas.contains(id)) {
+            klog::verbose("notices", "atlas notice {} cleared", id);
+            notices::clear(id);
+        }
     s_atlas = atlas;
 
     // The updates no server has yet: for information.
-    if (!s.missing.empty())
+    if (!s.missing.empty()) {
+        klog::debug("notices", "missing updates notice: {}", s.missing.size());
         notices::set("missing_updates", notices::Level::Info,
                      count_text(s.missing.size(), "playshelf/notices/missing_one", "playshelf/notices/missing"),
                      names(s.missing, [](const insights::Missing& m) { return m.name; }));
-    else
+    } else
         notices::clear("missing_updates");
 
     // The SD card nearly full.
-    if (insights::nearly_full(s.space))
+    if (insights::nearly_full(s.space)) {
+        klog::warn("notices", "SD card nearly full: {} free of {} byte(s)", s.space.free, s.space.total);
         notices::set("storage", notices::Level::Action, "playshelf/notices/storage"_i18n,
                      aurore::getStr("playshelf/storage/free_of", library_flow::size_text(s.space.free),
                                   library_flow::size_text(s.space.total)),
                      "playshelf/notices/make_room"_i18n, []() { StorageActivity::open(); });
-    else
+    } else
         notices::clear("storage");
 
     // The downloads: installed (until the list is cleared), failed.
@@ -219,6 +246,7 @@ void publish(const insights::Snapshot& s)
         done += j.state == download::State::Done;
         failed += j.state == download::State::Failed;
     }
+    klog::debug("notices", "downloads: {} done, {} failed", done, failed);
     const auto downloads = []() { ui::open_tab(tabs::downloads); };
     if (done)
         notices::set("downloads_done", notices::Level::Info,

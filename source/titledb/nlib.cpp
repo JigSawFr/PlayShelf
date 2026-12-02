@@ -7,6 +7,7 @@
 #include <aurore/extern/nlohmann/json.hpp>
 
 #include "titledb/pack.hpp"
+#include "util/klog.hpp"
 #include "util/number.hpp"
 #include "util/title_id.hpp"
 
@@ -85,7 +86,10 @@ bool is_date(const std::string& s)
 
 std::string nlib_icon_url(uint64_t base_id, int size)
 {
-    if (!is_base(base_id) || size < 30 || size > 4096) return "";
+    if (!is_base(base_id) || size < 30 || size > 4096) {
+        klog::verbose("nlib", "icon url refused: {:016X}, size {}", base_id, size);
+        return "";
+    }
     return game_url(base_id, "/icon/" + std::to_string(size));
 }
 
@@ -99,7 +103,10 @@ std::string nlib_language(const std::string& locale)
 
 std::string nlib_details_url(uint64_t base_id, const std::string& language)
 {
-    if (!is_base(base_id)) return "";
+    if (!is_base(base_id)) {
+        klog::verbose("nlib", "details url: {:016X} is not a base game", base_id);
+        return "";
+    }
     return game_url(base_id, "?lang=" + nlib_language(language) +
                                  "&fields=name,publisher,developer,releaseDate,category,intro,description,screens,"
                                  "numberOfPlayers,languages,ratingContent,isDemo,nsuId");
@@ -119,13 +126,25 @@ std::string nlib_screen_url(uint64_t base_id, int n)
 bool parse_nlib_details(const std::string& json, uint64_t base_id, Details* out)
 {
     const nlohmann::json j = nlohmann::json::parse(json, nullptr, false);
-    if (!j.is_object()) return false;
+    if (!j.is_object()) {
+        klog::warn("nlib", "details {:016X}: not a JSON object ({} bytes)", base_id, json.size());
+        return false;
+    }
     const auto ok = j.find("success");
-    if (ok != j.end() && ok->is_boolean() && !ok->get<bool>()) return false;
+    if (ok != j.end() && ok->is_boolean() && !ok->get<bool>()) {
+        klog::debug("nlib", "details {:016X}: the API says it has no such game", base_id);
+        return false;
+    }
     // Its id, the one asked (the API writes it in capitals).
     const auto id = j.find("id");
-    if (id == j.end() || !id->is_string()) return false;
-    if (id->get_ref<const std::string&>() != title_id::text(base_id)) return false;
+    if (id == j.end() || !id->is_string()) {
+        klog::warn("nlib", "details {:016X}: no id in the answer", base_id);
+        return false;
+    }
+    if (id->get_ref<const std::string&>() != title_id::text(base_id)) {
+        klog::warn("nlib", "details {:016X}: the answer is for another game", base_id);
+        return false;
+    }
 
     Details d;
     d.name = text_of(j, "name", 256);
@@ -160,6 +179,8 @@ bool parse_nlib_details(const std::string& json, uint64_t base_id, Details* out)
             d.screens = n < 0 ? 0 : n > NLIB_MAX_SCREENS ? NLIB_MAX_SCREENS : (int)n;
         }
     }
+    klog::debug("nlib", "details {:016X}: {} categories, {} languages, {} screens, intro {} bytes, description {} bytes",
+                base_id, d.categories.size(), d.languages.size(), d.screens, d.intro.size(), d.description.size());
     *out = std::move(d);
     return true;
 }

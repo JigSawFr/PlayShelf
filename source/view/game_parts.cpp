@@ -13,6 +13,7 @@
 
 #include "action/library_icons.hpp"
 #include "titledb/nlib.hpp"
+#include "util/klog.hpp"
 
 using namespace aurore::literals;
 
@@ -294,7 +295,11 @@ aurore::DetailCell* fact(aurore::Box* card, const std::string& name, const std::
     return cell;
 }
 
-ShotActivity::~ShotActivity() { *this->alive = false; }
+ShotActivity::~ShotActivity()
+{
+    klog::debug("game", "screenshot screen closed at {}/{}", this->at, this->count);
+    *this->alive = false;
+}
 
 aurore::View* ShotActivity::createContentView()
 {
@@ -316,12 +321,14 @@ aurore::View* ShotActivity::createContentView()
     this->counter->setMarginTop(12);
     box->addView(this->counter);
     box->registerAction("hints/back"_i18n, aurore::BUTTON_B, [](aurore::View*) {
+        klog::info("game", "B: screenshot screen closed");
         aurore::Application::popActivity(aurore::TransitionAnimation::FADE);
         return true;
     });
     auto step = [this](int by) {
         return [this, by](aurore::View*) {
             this->at = (this->at - 1 + by + this->count) % this->count + 1;
+            klog::info("game", "screenshot {}/{} shown ({})", this->at, this->count, by < 0 ? "previous" : "next");
             this->load();
             return true;
         };
@@ -336,12 +343,14 @@ aurore::View* ShotActivity::createContentView()
 
 void ShotActivity::load()
 {
+    klog::debug("game", "loading screenshot {}/{}", this->at, this->count);
     this->counter->setText(std::format("{} / {}", this->at, this->count));
     const int wanted = this->at;
     ui::Weak  weak(this->alive);
     library_icons::picture(titledb::nlib_screen_url(this->base, wanted), FULL_W, FULL_H,
                            [this, weak, wanted](const library_icons::Picture& p) {
                                const ui::Alive held = weak.lock();
+                               if (held && *held && wanted != this->at) klog::verbose("game", "screenshot {} came late", wanted);
                                if (held && *held && wanted == this->at) library_icons::show(this->image, p);
                            });
 }
