@@ -401,6 +401,9 @@ i18n_threads_LIBS  := -pthread
 # A whole text read as a number (header only).
 # What the eShop prices left in the data folder, removed (a migration step).
 no_prices_SRC := $(KIT)/util/paths.cpp source/action/notice_logic.cpp source/util/no_prices.cpp tests/no_prices/test.cpp
+# A cache folder's files past their life, removed.
+cache_purge_SRC := source/util/cache_purge.cpp tests/cache_purge/test.cpp
+
 # The decoded covers kept in memory, and the size bound of their folder.
 icon_cache_SRC := source/util/icon_cache.cpp tests/icon_cache/test.cpp
 
