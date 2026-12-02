@@ -1,6 +1,7 @@
 // nlib_flow — what Nlib API (titledb/nlib) knows of the games, when config
 // nlib_api allows it. A game's details in the language PlayShelf speaks,
-// asked off the UI thread and kept a week in cache_dir()/nlib/ (what
+// asked off the UI thread and kept a week in cache_dir()/nlib/ (the ones past
+// their week removed at start-up, util/cache_purge; what
 // data_cleanup empties); a game it does not know is not asked again until
 // PlayShelf starts again. Its banner and screenshots come through
 // library_icons' picture().
