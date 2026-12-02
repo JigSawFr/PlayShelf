@@ -4,6 +4,7 @@
 #include <aurore.hpp>
 #include <algorithm>
 #include <deque>
+#include <format>
 #include <mutex>
 #include <set>
 
@@ -17,6 +18,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/http.hpp"
+#include "util/icon_cache.hpp"
 #include "util/paths.hpp"
 #include "util/sha256.hpp"
 
@@ -94,6 +96,36 @@ Picture scaled(const std::string& bytes, int max_w, int max_h)
     return out;
 }
 
+// Decoded pictures kept (about 4 MB of pixels, 32 pictures at most): a cover
+// shown again is not read, decoded and reduced again. Keys: the url and the
+// bounds it was made at, or the title's id for local().
+constexpr size_t MEMORY_ENTRIES = 32;
+constexpr size_t MEMORY_BYTES = 4 * 1024 * 1024;
+// The folder of fetched icons is brought under this size once per start.
+constexpr size_t DISK_BYTES = 32 * 1024 * 1024;
+
+icon_cache::Lru<Pixels>& memory()
+{
+    static icon_cache::Lru<Pixels> lru(MEMORY_ENTRIES, MEMORY_BYTES);
+    return lru;
+}
+
+Picture remembered(const std::string& key)
+{
+    return memory().get(key);
+}
+
+Picture remember(const std::string& key, Picture picture)
+{
+    if (picture) memory().put(key, picture, picture->rgba.size());
+    return picture;
+}
+
+std::string key_of(const std::string& url, int max_w, int max_h)
+{
+    return url + "|" + std::to_string(max_w) + "x" + std::to_string(max_h);
+}
+
 std::mutex         s_lock;
 std::deque<Job>    s_jobs;
 bool               s_running = false;
@@ -130,7 +162,7 @@ std::string fetched(const std::string& url, const http::Headers& headers, const 
 
 // On the worker: the game's icon from the title database, else from Nlib
 // API (a game it did not know left alone).
-Picture local_picture(const Job& job)
+Picture local_picture_uncached(const Job& job)
 {
     std::vector<uint8_t> bytes;
     std::string          ext;
@@ -150,8 +182,24 @@ Picture local_picture(const Job& job)
     return decoded(data);
 }
 
+// The same, kept in memory once decoded (a game with no icon is not: the
+// title database may have it later, and s_unknown already spares Nlib API).
+Picture local_picture(const Job& job)
+{
+    const std::string key = std::format("title:{:016X}:{}", job.title_id, job.online ? 1 : 0);
+    if (Picture hit = remembered(key)) return hit;
+    return remember(key, local_picture_uncached(job));
+}
+
 void drain()
 {
+    // Once per start, before the first icon is read: the oldest files of the
+    // folder go when it outgrew its bound.
+    static std::once_flag pruned;
+    std::call_once(pruned, []() {
+        const size_t gone = icon_cache::prune_dir(dir(), DISK_BYTES);
+        if (gone) aurore::Logger::debug("library: {} old icons removed from the cache", gone);
+    });
     for (;;) {
         Job job;
         {
@@ -164,8 +212,11 @@ void drain()
             s_jobs.pop_front();
         }
         Picture picture;
-        if (job.max_w) picture = scaled(fetched(job.url, {}, "", 15), job.max_w, job.max_h);
-        else {
+        if (job.max_w) {
+            const std::string key = key_of(job.url, job.max_w, job.max_h);
+            picture = remembered(key);
+            if (!picture) picture = remember(key, scaled(fetched(job.url, {}, "", 15), job.max_w, job.max_h));
+        } else {
             picture = job.title_id ? local_picture(job) : nullptr;
         }
         aurore::sync([picture, done = std::move(job.done)]() { done(picture); });
@@ -219,10 +270,15 @@ void cached(const std::string& url, const Done& done)
         return;
     }
     const std::string file = file_of(url);
-    ui::in_background("cached icon", [file, done]() {
-        std::string data;
-        if (!paths::read_file(file, data)) data.clear();
-        aurore::sync([picture = decoded(data), done]() { done(picture); });
+    const std::string key = key_of(url, 0, 0);
+    ui::in_background("cached icon", [file, key, done]() {
+        Picture picture = remembered(key);
+        if (!picture) {
+            std::string data;
+            if (!paths::read_file(file, data)) data.clear();
+            picture = remember(key, decoded(data));
+        }
+        aurore::sync([picture, done]() { done(picture); });
     });
 }
 
