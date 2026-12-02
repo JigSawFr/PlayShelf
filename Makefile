@@ -459,7 +459,7 @@ ATLAS_CONTRACT_SOURCES := tools/atlas_contract.cpp source/library/also.cpp sourc
                           source/library/reach.cpp source/library/signals.cpp source/library/upcoming.cpp
 $(BUILD)/atlas_contract: $(ATLAS_CONTRACT_SOURCES) $(wildcard source/library/*.hpp)
 	@mkdir -p $(BUILD)
-	$(CXX) -std=c++23 -O1 -Wall -Wextra -Wshadow -Werror -Isource -isystem library/aurore/library/include $(ATLAS_CONTRACT_SOURCES) -o $@
+	$(CXX) -std=c++23 -O1 -Wall -Wextra -Wshadow -Werror -Isource -Isource/kit -I$(KIT) -Ilibrary/boreale-link/source -isystem library/aurore/library/include $(ATLAS_CONTRACT_SOURCES) -o $@
 atlas-contract: $(BUILD)/atlas_contract
 	python3 tools/atlas_contract.py $<
 
