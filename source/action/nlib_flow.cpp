@@ -17,6 +17,7 @@
 #include "util/config.hpp"
 #include "util/http.hpp"
 #include "util/listeners.hpp"
+#include "util/cache_purge.hpp"
 #include "util/paths.hpp"
 
 namespace nlib_flow
@@ -169,6 +170,9 @@ void drain()
 void start()
 {
     ui::in_background("nlib facts", []() {
+        // The details past their week are never read again: removed.
+        const size_t old = cache_purge::purge(paths::cache_dir() + "/nlib", ".json", KEEP, std::time(nullptr));
+        if (old) aurore::Logger::debug("nlib: {} details past their week removed", old);
         auto        book = std::make_shared<library::FactsBook>();
         std::string text;
         const bool  newer = paths::read_file(book_file(), text) && library::FactsBook::newer(text);
