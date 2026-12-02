@@ -286,7 +286,6 @@
     },
     "tools": {
         "section_diag": "Diagnose",
-        "section_reports": "Berichte",
         "export": "Diagnosebericht exportieren",
         "export_note": "Gespeichert in {}. Hänge ihn an einen Fehlerbericht an. Er enthält nie die Seriennummer.",
         "section_start": "Erste Schritte",
@@ -344,7 +343,8 @@
             "full": "Immer vollständig",
             "auto": "Automatisch: vollständig am Fernseher",
             "reduced": "Weniger Bewegung"
-        }
+        },
+        "section_logs": "Protokolle"
     },
     "update": {
         "title": "Update verfügbar"
@@ -915,5 +915,36 @@
         "title": "Compress an installed game",
         "which": "Compress which game?",
         "with_update": ", with the installed update merged in"
+    },
+    "logs": {
+        "level": "Protokollstufe",
+        "level_values": {
+            "error": "Fehler",
+            "warn": "Warnung",
+            "info": "Info",
+            "debug": "Debug",
+            "verbose": "Ausführlich"
+        },
+        "detail_values": {
+            "error": "Nur Fehlschläge",
+            "warn": "Fehlschläge und gestörte Schritte",
+            "info": "Was passiert, laufend (Standard)",
+            "debug": "Schritte mit Dauer und Codes",
+            "verbose": "Jeder Austausch und jeder Wert"
+        },
+        "max_kb": "Größe einer Protokolldatei",
+        "size_kb": "{} KB",
+        "size_mb": "{} MB",
+        "keep_files": "Ältere Teile behalten",
+        "files_n": "{}"
+    },
+    "journal": {
+        "title": "Protokoll",
+        "open": "Protokoll öffnen",
+        "level": "Stufe",
+        "module": "Modul",
+        "all_modules": "Alle Module",
+        "empty": "Auf dieser Stufe steht nichts im Protokoll.",
+        "count": "{} Zeilen"
     }
 }

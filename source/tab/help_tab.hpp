@@ -29,10 +29,6 @@ class HelpTab : public TabBase
     AURORE_BIND(aurore::DetailCell,  mode,        "hp_mode");
     AURORE_BIND(aurore::DetailCell,  data,        "hp_data");
     AURORE_BIND(aurore::Label,       upload_note, "hp_upload_note");
-    AURORE_BIND(aurore::DetailCell,  logs_keep,   "hp_logs_keep");
-    AURORE_BIND(aurore::DetailCell,  logs_keep_days, "hp_logs_keep_days");
-    AURORE_BIND(aurore::DetailCell,  logs_keep_mb, "hp_logs_keep_mb");
-    AURORE_BIND(aurore::Label,       logs_note,   "hp_logs_note");
     AURORE_BIND(aurore::Header,      dev_header,  "hp_dev_header");
     AURORE_BIND(aurore::BooleanCell, dev_mode,    "hp_dev_mode");
     AURORE_BIND(aurore::BooleanCell, dev_read_only, "hp_dev_read_only");

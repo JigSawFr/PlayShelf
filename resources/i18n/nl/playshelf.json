@@ -286,7 +286,6 @@
     },
     "tools": {
         "section_diag": "Diagnose",
-        "section_reports": "Rapporten",
         "export": "Een diagnoserapport exporteren",
         "export_note": "Opgeslagen in {}. Voeg het toe aan een bugmelding. Het bevat nooit het serienummer.",
         "section_start": "Aan de slag",
@@ -344,7 +343,8 @@
             "full": "Altijd volledig",
             "auto": "Automatisch: volledig op de tv",
             "reduced": "Minder beweging"
-        }
+        },
+        "section_logs": "Logboeken"
     },
     "update": {
         "title": "Update beschikbaar"
@@ -915,5 +915,36 @@
         "title": "Compress an installed game",
         "which": "Compress which game?",
         "with_update": ", with the installed update merged in"
+    },
+    "logs": {
+        "level": "Niveau van het logboek",
+        "level_values": {
+            "error": "Fout",
+            "warn": "Waarschuwing",
+            "info": "Info",
+            "debug": "Debug",
+            "verbose": "Uitgebreid"
+        },
+        "detail_values": {
+            "error": "Alleen mislukkingen",
+            "warn": "Mislukkingen en verstoorde stappen",
+            "info": "Wat er gebeurt, terwijl het gebeurt (standaard)",
+            "debug": "De stappen, met duur en codes",
+            "verbose": "Elke uitwisseling en elke waarde"
+        },
+        "max_kb": "Grootte van een logbestand",
+        "size_kb": "{} KB",
+        "size_mb": "{} MB",
+        "keep_files": "Oudere delen bewaard",
+        "files_n": "{}"
+    },
+    "journal": {
+        "title": "Logboek",
+        "open": "Logboek openen",
+        "level": "Niveau",
+        "module": "Module",
+        "all_modules": "Alle modules",
+        "empty": "Niets in het logboek op dit niveau.",
+        "count": "{} regels"
     }
 }

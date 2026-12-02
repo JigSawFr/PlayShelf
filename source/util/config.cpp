@@ -116,6 +116,13 @@ void sanitize(Config& c)
     keep_ok = false;
     for (int k : LOGS_KEEP_MB) keep_ok |= c.logs_keep_mb == k;
     if (!keep_ok) c.logs_keep_mb = 0;
+    one_of(c.log_level, { "error", "warn", "info", "debug", "verbose" }, "info");
+    keep_ok = false;
+    for (int k : LOG_MAX_KB) keep_ok |= c.log_max_kb == k;
+    if (!keep_ok) c.log_max_kb = 512;
+    keep_ok = false;
+    for (int k : LOG_KEEP_FILES) keep_ok |= c.log_keep_files == k;
+    if (!keep_ok) c.log_keep_files = 3;
     if (c.connections < 1 || c.connections > 8) c.connections = 4;
     if (c.prefetch < 0 || c.prefetch > 2) c.prefetch = 0;
     if (c.compress_threads < 1 || c.compress_threads > 4) c.compress_threads = 1;
@@ -201,6 +208,9 @@ static void load_shared()
     read_int(j, "logs_keep", c.logs_keep);
     read_int(j, "logs_keep_days", c.logs_keep_days);
     read_int(j, "logs_keep_mb", c.logs_keep_mb);
+    read_string(j, "log_level", c.log_level);
+    read_int(j, "log_max_kb", c.log_max_kb);
+    read_int(j, "log_keep_files", c.log_keep_files);
     read_bool(j, "intro", c.intro);
     read_bool(j, "redraw_on_demand", c.redraw_on_demand);
     read_string(j, "dev_builds_order", c.dev_builds_order);
@@ -273,6 +283,9 @@ bool snapshot(Snapshot& snap)
     j["logs_keep"]       = s_config.logs_keep;
     j["logs_keep_days"]  = s_config.logs_keep_days;
     j["logs_keep_mb"]    = s_config.logs_keep_mb;
+    j["log_level"]       = s_config.log_level;
+    j["log_max_kb"]      = s_config.log_max_kb;
+    j["log_keep_files"]  = s_config.log_keep_files;
     j["intro"]           = s_config.intro;
     j["redraw_on_demand"] = s_config.redraw_on_demand;
     j["dev_builds_order"] = s_config.dev_builds_order;

@@ -44,6 +44,7 @@ static void test_defaults()
     CHECK(c.look.theme_file.empty());   // the boards' own palette
     CHECK(c.start_tab == "home" && c.logs_keep == 20 && c.logs_keep_days == 0 && c.logs_keep_mb == 0);
     CHECK(c.update_via.empty() && c.update_latest.empty() && !c.update_daily && c.sphaira_entry);   // the update method: asked the first time
+    CHECK(c.log_level == "info" && c.log_max_kb == 512 && c.log_keep_files == 3);   // the journal: Info, 512 KB, 3 parts
 
     CHECK(config::loaded() == config::Loaded::Missing);   // a first run: nothing to tell
     for (const char* bad : { "", "not json", "[1, 2]", "42", "{\"language\": " }) {
@@ -154,6 +155,7 @@ static void test_fields()
 
     // Out of range: back to the default, one field at a time.
     write_config(R"({"language": "xx", "theme": "blue", "text_size": "huge", "effects": "wild", "density": "tight", "rail": "gone",
+                    "log_level": "trace", "log_max_kb": 100, "log_keep_files": 11,
                     "start_tab": "dashboard", "logs_keep": 7, "logs_keep_days": 2, "logs_keep_mb": 3,
                     "update_via": "ftp", "dev_builds_order": "random", "library_view": "wall", "update_checked": "yesterday",
                     "update_snooze_version": "1.2.0", "update_snooze_until": "soon",
@@ -164,6 +166,7 @@ static void test_fields()
     CHECK(c.look.language == "system" && c.look.theme == "dark" && c.look.text_size == "auto" && c.look.effects == "auto");
     CHECK(c.look.density == "auto" && c.look.rail == "auto");
     CHECK(c.start_tab == "home" && c.logs_keep == 20 && c.logs_keep_days == 0 && c.logs_keep_mb == 0);
+    CHECK(c.log_level == "info" && c.log_max_kb == 512 && c.log_keep_files == 3);
     CHECK(c.update_via.empty() && c.dev_builds_order == "newest" && c.library_view == "grid" && c.update_checked.empty());
     CHECK(c.update_snooze_version.empty() && c.update_snooze_until.empty());
     CHECK(c.support_reminded.empty() && c.seen_version.empty() && c.connections == 4 && c.prefetch == 0 && c.screen_off_minutes == 0);

@@ -286,7 +286,6 @@
     },
     "tools": {
         "section_diag": "Diagnostic",
-        "section_reports": "Rapports",
         "export": "Exporter un rapport de diagnostic",
         "export_note": "Enregistré dans {}. Joignez-le à un signalement de bug. Il ne contient jamais le numéro de série.",
         "section_start": "Pour commencer",
@@ -344,7 +343,8 @@
             "full": "Toujours complets",
             "auto": "Automatique : complets sur la TV",
             "reduced": "Mouvements réduits"
-        }
+        },
+        "section_logs": "Journaux"
     },
     "update": {
         "title": "Mise à jour disponible"
@@ -915,5 +915,36 @@
         "title": "Compresser un jeu installé",
         "which": "Compresser quel jeu ?",
         "with_update": ", avec la mise à jour installée fusionnée"
+    },
+    "logs": {
+        "level": "Niveau du journal",
+        "level_values": {
+            "error": "Erreur",
+            "warn": "Avertissement",
+            "info": "Info",
+            "debug": "Débogage",
+            "verbose": "Détaillé"
+        },
+        "detail_values": {
+            "error": "Les échecs seulement",
+            "warn": "Les échecs et les étapes dégradées",
+            "info": "Ce qui se passe, au fil de l’eau (par défaut)",
+            "debug": "Les étapes, avec durées et codes",
+            "verbose": "Chaque échange et chaque valeur"
+        },
+        "max_kb": "Taille d’un fichier du journal",
+        "size_kb": "{} Ko",
+        "size_mb": "{} Mo",
+        "keep_files": "Anciennes parties gardées",
+        "files_n": "{}"
+    },
+    "journal": {
+        "title": "Journal",
+        "open": "Ouvrir le journal",
+        "level": "Niveau",
+        "module": "Module",
+        "all_modules": "Tous les modules",
+        "empty": "Rien dans le journal à ce niveau.",
+        "count": "{} lignes"
     }
 }

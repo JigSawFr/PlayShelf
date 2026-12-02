@@ -286,7 +286,6 @@
     },
     "tools": {
         "section_diag": "Diagnostics",
-        "section_reports": "Reports",
         "export": "Export a diagnostic report",
         "export_note": "Saved in {}. Attach it to a bug report. It never contains the serial number.",
         "section_start": "Getting started",
@@ -344,7 +343,8 @@
             "full": "Always full",
             "auto": "Automatic: full on the TV",
             "reduced": "Reduced motion"
-        }
+        },
+        "section_logs": "Logs"
     },
     "update": {
         "title": "Update available"
@@ -915,5 +915,36 @@
         "title": "Compress an installed game",
         "which": "Compress which game?",
         "with_update": ", with the installed update merged in"
+    },
+    "logs": {
+        "level": "Journal level",
+        "level_values": {
+            "error": "Error",
+            "warn": "Warning",
+            "info": "Info",
+            "debug": "Debug",
+            "verbose": "Verbose"
+        },
+        "detail_values": {
+            "error": "Failures only",
+            "warn": "Failures and steps that went wrong but went on",
+            "info": "What happens, as it happens (default)",
+            "debug": "Steps with their durations and codes",
+            "verbose": "Every exchange and value"
+        },
+        "max_kb": "Journal file size",
+        "size_kb": "{} KB",
+        "size_mb": "{} MB",
+        "keep_files": "Older parts kept",
+        "files_n": "{}"
+    },
+    "journal": {
+        "title": "Journal",
+        "open": "Open the journal",
+        "level": "Level",
+        "module": "Module",
+        "all_modules": "Every module",
+        "empty": "Nothing in the journal at this level.",
+        "count": "{} lines"
     }
 }

@@ -30,7 +30,9 @@
 #include "action/frame_stats_flow.hpp"
 #include "action/peer_flow.hpp"
 #include "action/screen_flow.hpp"
+#include "action/caches_flow.hpp"
 #include "action/log_prune_flow.hpp"
+#include "action/logs_flow.hpp"
 #include "action/notices.hpp"
 #include "action/rollback_flow.hpp"
 #include "activity/init_error_activity.hpp"
@@ -190,6 +192,7 @@ void show_first(aurore::Activity* first)
 {
     aurore::Application::pushActivity(first, aurore::TransitionAnimation::NONE);
     crypto_flow::apply();  // Developer › Encryption: which AES and SHA-256 the installs run on
+    caches_flow::apply();  // Developer › the caches section of the report
     frame_stats_flow::apply();  // Help & diagnostics › Developer › Frame statistics, when on
     // Drawn when something changed, and once a second for what changes without
     // saying so (config.json: redraw_on_demand). Not while the frame statistics
@@ -382,6 +385,7 @@ int main(int argc, char* argv[])
     // Preferences first: their language replaces the console's once Aurore
     // has read it (Aurore's Cadran, in Application::init()).
     config::load();
+    logs_flow::apply();   // the journal's level and rotation (Preferences › Logs), for the app, the kit and the link
     startup_mark(StartupStep_Preferences);
 
     // PlayShelf's own theme keys and image slot, before Aurore starts: the

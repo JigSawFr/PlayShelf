@@ -299,6 +299,8 @@ library_repair_SRC := source/library/repair_plan.cpp tests/library_repair/test.c
 local_backups_SRC := source/saves/local_backups.cpp tests/local_backups/test.cpp
 # What the notification bell holds: its entries, those put away.
 notice_logic_SRC := source/action/notice_logic.cpp tests/notice_logic/test.cpp
+# The Journal screen's records: the session file's lines, its filters.
+journal_logic_SRC := source/action/journal_logic.cpp tests/journal_logic/test.cpp
 # What must hold before a game is compressed in place (loader and FS patched).
 compress_logic_SRC := $(KIT)/util/paths.cpp $(KIT)/util/patches.cpp source/action/compress_logic.cpp tests/compress_logic/test.cpp
 # How well known the games are, their trend and critics (popular.json, Atlas).

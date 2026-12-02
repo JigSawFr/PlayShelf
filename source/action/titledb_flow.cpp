@@ -16,6 +16,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/http.hpp"
+#include "util/klog.hpp"
 #include "util/listeners.hpp"
 #include "util/paths.hpp"
 
@@ -69,11 +70,20 @@ void reopen(const std::vector<std::string>& sources)
         } else
             titledb::prune(dir, false);
     }
+    klog::debug("titledb", "opening {} source folder(s) under {}", dirs.size(), root());
+    const auto opened_at = std::chrono::steady_clock::now();
     auto db = std::make_shared<titledb::Database>();
     db->open(dirs);
+    klog::debug("titledb", "opened {} source(s) in {} ms, {} skipped", db->sources().size(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - opened_at).count(),
+                db->skipped.size());
     for (const std::string& s : db->skipped) aurore::Logger::warning("titledb: {}", s);
     std::vector<titledb::State> states;
-    for (const auto& s : db->sources()) states.push_back(s.state);
+    for (const auto& s : db->sources()) {
+        states.push_back(s.state);
+        klog::verbose("titledb", "source {}: state {}, titles {}, icons {}", states.size(), (int)s.state,
+                      s.titles ? "open" : "none", s.icons ? "open" : "none");
+    }
     {
         const std::lock_guard<std::mutex> g(s_lock);
         s_db = std::move(db);
@@ -100,7 +110,10 @@ bool saved(const http::Result<void>& r, std::string* why)
 bool fetch_pack(const std::string& url, const std::string& path, uint64_t size, uint64_t from,
                 const std::function<void(uint64_t)>& progress, std::string* why)
 {
+    klog::debug("titledb", "pack {} -> {}: {} byte(s), from {}, {} connection(s)", klog::url_label(url), path, size, from,
+                config::get().connections);
     auto whole = [&]() {
+        klog::debug("titledb", "pack in one request: {}", klog::url_label(url));
         return saved(http::download(url, path, (size_t)size, PACK_TIMEOUT,
                                     [from, progress](uint64_t done, uint64_t) { progress(done > from ? done - from : 0); },
                                     from, &s_stop),
@@ -120,6 +133,7 @@ bool fetch_pack(const std::string& url, const std::string& path, uint64_t size, 
             const auto to = http::redirect(url);
             target = to && to->starts_with("https://") ? *to : url;
             target_at = now;
+            klog::verbose("titledb", "signed address renewed for {} ({})", klog::url_label(url), to ? "redirected" : "no redirect");
         }
         return target;
     };
@@ -148,6 +162,7 @@ bool fetch_pack(const std::string& url, const std::string& path, uint64_t size, 
     bool ok = streamed.has_value();
     if (!ok && why) *why = streamed.error();
     if (std::fclose(f) != 0 && ok) write_failed = true, ok = false;
+    klog::debug("titledb", "pack {}: {} byte(s) written, {}", klog::url_label(url), got, ok ? "ok" : streamed.has_value() ? "write failed" : "stream failed");
     if (write_failed && why) *why = "cannot write the file";
     if (s_stop) {
         if (why) *why = "cancelled";
@@ -187,6 +202,7 @@ titledb::Net console_net()
 void start()
 {
     const std::vector<std::string> sources = config::get().title_sources;
+    klog::info("titledb", "start: {} source(s)", sources.size());
     ui::in_background("titledb", [sources]() { reopen(sources); });
 }
 
@@ -235,8 +251,12 @@ const Status& status()
 
 void update()
 {
-    if (s_status.running) return;
+    if (s_status.running) {
+        klog::debug("titledb", "update asked while one runs: ignored");
+        return;
+    }
     const std::vector<std::string> sources = config::get().title_sources;
+    klog::info("titledb", "update of {} source(s) starts", sources.size());
     s_status.running = true;
     s_status.error.clear();
     s_status.changed = false;
@@ -255,6 +275,7 @@ void update()
                 tell();
             });
             std::string why;
+            klog::debug("titledb", "source {}/{}: {}", i + 1, sources.size(), klog::url_label(sources[i]));
             const auto  out = titledb::update(sources[i], titledb::source_dir(root(), sources[i]), net,
                                               [last = 0.0](uint64_t done, uint64_t total) mutable {
                                                   // At most twice a second.
@@ -272,6 +293,8 @@ void update()
                 aurore::Logger::warning("titledb: {}: {}", sources[i], why);
                 if (first.empty()) first = s_stop ? "cancelled" : why;
             }
+            klog::info("titledb", "source {}/{}: {}", i + 1, sources.size(),
+                       out == titledb::Outcome::Updated ? "updated" : out == titledb::Outcome::Failed ? "failed" : "current");
             changed |= out == titledb::Outcome::Updated;
         }
         if (changed) reopen(sources);
@@ -288,12 +311,14 @@ void update()
 
 void stop()
 {
+    klog::info("titledb", "update cancelled");
     s_stop = true;
 }
 
 void sources_changed()
 {
     const std::vector<std::string> sources = config::get().title_sources;
+    klog::info("titledb", "sources changed: {} source(s)", sources.size());
     ui::in_background("titledb", [sources]() { reopen(sources); });
 }
 

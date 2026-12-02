@@ -286,7 +286,6 @@
     },
     "tools": {
         "section_diag": "診断",
-        "section_reports": "レポート",
         "export": "診断レポートをエクスポート",
         "export_note": "{} に保存しました。不具合報告に添付してください。シリアル番号は含まれません。",
         "section_start": "はじめに",
@@ -344,7 +343,8 @@
             "full": "常にすべて",
             "auto": "自動：テレビではすべて",
             "reduced": "動きを減らす"
-        }
+        },
+        "section_logs": "ログ"
     },
     "update": {
         "title": "アップデートがあります"
@@ -915,5 +915,36 @@
         "title": "Compress an installed game",
         "which": "Compress which game?",
         "with_update": ", with the installed update merged in"
+    },
+    "logs": {
+        "level": "ログのレベル",
+        "level_values": {
+            "error": "エラー",
+            "warn": "警告",
+            "info": "情報",
+            "debug": "デバッグ",
+            "verbose": "詳細"
+        },
+        "detail_values": {
+            "error": "失敗のみ",
+            "warn": "失敗と不調だった手順",
+            "info": "起きていることをリアルタイムで（既定）",
+            "debug": "手順と所要時間、コード",
+            "verbose": "すべてのやり取りと値"
+        },
+        "max_kb": "ログファイルのサイズ",
+        "size_kb": "{} KB",
+        "size_mb": "{} MB",
+        "keep_files": "保持する過去の分割ファイル",
+        "files_n": "{}"
+    },
+    "journal": {
+        "title": "ログ",
+        "open": "ログを開く",
+        "level": "レベル",
+        "module": "モジュール",
+        "all_modules": "すべてのモジュール",
+        "empty": "このレベルのログはありません。",
+        "count": "{} 行"
     }
 }
