@@ -20,16 +20,6 @@ concurrency:
   group: web-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # Emscripten, pinned: a new one is a pull request of its own (its ports, its
-  # threads and its file packager can change).
-  EMSDK_VERSION: 7.0.1
-  # The emsdk tool itself, at that version's tag, checked against the commit
-  # the tag pointed to when pinned: a tag can be moved, a commit cannot.
-  EMSDK_COMMIT: a7c808831a666cc903fedb906c171a718cd97341
-  # Playwright, pinned, for the smoke test and the website's screenshots.
-  PLAYWRIGHT_VERSION: 1.65.3
-
 jobs:
   simulator:
     runs-on: ubuntu-26.04
@@ -51,6 +41,11 @@ jobs:
           # documentation of the latest release comes out of its tag.
           fetch-depth: 0
           filter: blob:none
+      # The versions of the web tools: one file, Aurore's (tools/versions.env,
+      # plain KEY=VALUE lines), so a new Emscripten or Playwright comes with
+      # the submodule's bump and the pins cannot drift.
+      - name: Web tools' versions
+        run: grep -E '^[A-Z_]+=' library/aurore/tools/versions.env >> "$GITHUB_ENV"
       # Emscripten's cache: its system libraries and ports (SDL3, zlib), built
       # for threads and exceptions on first use, which takes minutes. A hit is
       # not saved again: the key names the ports it holds.
