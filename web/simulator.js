@@ -40,6 +40,10 @@ const KEPT_DB = keptDatabase(DATA, location.pathname);
 const CONFIG_SCHEMA = 1;
 // Where a report goes without build.json (a local build).
 const REPO = 'JigSawFr/PlayShelf';
+// Reports open an issue on GitHub: none until PlayShelf has a release and its
+// issues, so the button says "soon", like the site's footer (whatever has no
+// release is shown as coming soon on Boréale's sites).
+const REPORTS = false;
 
 function browserLanguage() {
   return SimLogic.firstConsoleLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
@@ -1086,7 +1090,11 @@ function setUpPanel() {
   $('record').addEventListener('click', record);
   $('steps-copy').addEventListener('click', copySteps);
   $('tour').addEventListener('click', () => { if (running && !replaying) replay(TOUR, true); });
-  $('report').addEventListener('click', report);
+  if (REPORTS) {
+    $('report').disabled = false;
+    $('report').dataset.i18n = 'report';
+    $('report').addEventListener('click', report);
+  }
 }
 
 async function main() {
