@@ -38,6 +38,7 @@
   {"name": "paste", "live": true, "group": "updates", "type": "text", "placeholder": "https://gist.github.com/u/ab12", "suggestions": ["offline"]},
   {"name": "still_focus", "group": "capture", "type": "bool"},
   {"name": "version", "group": "capture", "type": "text", "placeholder": "1.0.0:1a2b3c4"},
+  {"name": "release_pr", "group": "capture", "type": "number", "min": 1, "panel": false},
   {"name": "bundled", "group": "capture", "type": "text", "panel": false},
   {"name": "agent_release", "group": "capture", "type": "text", "panel": false},
   {"name": "modules", "group": "console", "type": "text", "panel": false},

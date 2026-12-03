@@ -21,6 +21,9 @@
 #ifndef APP_PR
 #define APP_PR 0
 #endif
+#ifndef APP_RELEASE_PR
+#define APP_RELEASE_PR 0
+#endif
 #ifndef APP_RELEASE
 #define APP_RELEASE 0
 #endif
@@ -68,6 +71,26 @@ std::string commit()           { return APP_COMMIT; }
 bool        is_release()       { return APP_RELEASE != 0; }
 int         pr()               { return APP_PR; }
 #endif
+
+// Desktop simulation: PLAYSHELF_SIM_RELEASE_PR=<number> is a release candidate
+// built from that pull request (for the smoke test's screenshots).
+int release_pr()
+{
+#ifndef __SWITCH__
+    if (sim_version()) {
+        const char* s = sim_env("PLAYSHELF_SIM_RELEASE_PR");
+        return s ? std::atoi(s) : 0;
+    }
+#endif
+    return APP_RELEASE_PR && !is_release() ? APP_PR : 0;
+}
+
+std::string badge_commit()
+{
+    const int rc = release_pr();
+    if (rc <= 0) return commit();
+    return "RC #" + std::to_string(rc) + (commit().empty() ? "" : " · " + commit());
+}
 
 namespace
 {

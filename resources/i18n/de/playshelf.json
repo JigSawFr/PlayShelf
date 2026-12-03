@@ -294,6 +294,8 @@
         "mode": "Startmodus",
         "mode_app": "Anwendung (voller Speicher)",
         "mode_applet": "Applet (aus dem Album gestartet)",
+        "build": "Build",
+        "release_candidate": "Release-Kandidat (Pull Request #{})",
         "data": "Datenordner",
         "section_system": "System"
     },

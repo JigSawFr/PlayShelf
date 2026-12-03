@@ -294,6 +294,8 @@
         "mode": "啟動模式",
         "mode_app": "應用程式（完整記憶體）",
         "mode_applet": "Applet（從相簿啟動）",
+        "build": "建置",
+        "release_candidate": "候選版本（合併請求 #{}）",
         "data": "資料夾",
         "section_system": "系統"
     },

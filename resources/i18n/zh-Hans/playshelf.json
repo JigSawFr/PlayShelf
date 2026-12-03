@@ -294,6 +294,8 @@
         "mode": "启动模式",
         "mode_app": "应用（完整内存）",
         "mode_applet": "小程序（从相册启动）",
+        "build": "构建",
+        "release_candidate": "候选版本（拉取请求 #{}）",
         "data": "数据文件夹",
         "section_system": "系统"
     },

@@ -294,6 +294,8 @@
         "mode": "Modo de inicio",
         "mode_app": "Aplicación (memoria completa)",
         "mode_applet": "Applet (iniciado desde el Álbum)",
+        "build": "Compilación",
+        "release_candidate": "candidata a versión (pull request n.º {})",
         "data": "Carpeta de datos",
         "section_system": "Sistema"
     },

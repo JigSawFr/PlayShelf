@@ -294,6 +294,8 @@
         "mode": "Launch mode",
         "mode_app": "Application (full memory)",
         "mode_applet": "Applet (launched from the album)",
+        "build": "Build",
+        "release_candidate": "release candidate (pull request #{})",
         "data": "Data folder",
         "section_system": "System"
     },

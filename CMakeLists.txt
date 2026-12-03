@@ -270,6 +270,13 @@ set(APP_PR 0)
 if ("$ENV{PLAYSHELF_PR}" MATCHES "^[1-9][0-9]*$")
     set(APP_PR "$ENV{PLAYSHELF_PR}")
 endif ()
+# Whether this build is the release pull request's own (CI: PLAYSHELF_RELEASE_PR=1
+# on release-please's branch): app::release_pr(), so the header and Developer say
+# it is a release candidate, not a build of main.
+set(APP_RELEASE_PR 0)
+if ("$ENV{PLAYSHELF_RELEASE_PR}" STREQUAL "1" AND NOT APP_PR EQUAL 0)
+    set(APP_RELEASE_PR 1)
+endif ()
 # A published release (CI: the build release-please.yml calls for a vX.Y.Z tag,
 # PLAYSHELF_RELEASE=1). Anything else is a development build: the version
 # badge in the header (view/version_badge.hpp) says so, with the commit.
@@ -283,7 +290,7 @@ message(STATUS "PlayShelf release build: ${APP_RELEASE}")
 # would have to preprocess each file again before finding it already compiled
 # (the desktop's precompiled header, below, would be built anew every time).
 set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/source/app.cpp APPEND PROPERTY COMPILE_DEFINITIONS
-             APP_VERSION="${APP_VERSION}" APP_COMMIT="${APP_COMMIT}" APP_PR=${APP_PR} APP_RELEASE=${APP_RELEASE})
+             APP_VERSION="${APP_VERSION}" APP_COMMIT="${APP_COMMIT}" APP_PR=${APP_PR} APP_RELEASE_PR=${APP_RELEASE_PR} APP_RELEASE=${APP_RELEASE})
 target_link_libraries(${PROJECT_NAME} PRIVATE Aurore::aurore ${PLAYSHELF_LIBS})
 # On the desktop: Aurore and the standard headers most files include,
 # parsed once (a precompiled header) instead of in each of the 200-odd C++

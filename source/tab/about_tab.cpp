@@ -36,6 +36,8 @@ about_rows::Hooks about_hooks()
         klog::verbose("about", "newer release known: {}", cfg.update_latest);
         return kit_text::str("about/version", aurore::getStr("playshelf/about/version_newer", app::version(), cfg.update_latest));
     };
+    // A build of the release pull request says "RC #n" on the version line.
+    h.release_pr = []() { return app::release_pr(); };
     h.turn_dev_mode_on = []() {
         app::set_dev_mode(true, true, "playshelf/dev/enabled"_i18n,
                           "playshelf/dev/enabled"_i18n + " " + kit_text::str("toast/config_err"));
