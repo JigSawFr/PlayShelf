@@ -294,8 +294,6 @@
         "mode": "실행 모드",
         "mode_app": "애플리케이션 (전체 메모리)",
         "mode_applet": "애플릿 (앨범에서 실행)",
-        "build": "빌드",
-        "release_candidate": "릴리스 후보 (풀 리퀘스트 #{})",
         "data": "데이터 폴더",
         "section_system": "시스템"
     },
