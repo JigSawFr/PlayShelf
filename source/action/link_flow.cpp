@@ -2,7 +2,9 @@
 #include "action/link_flow.hpp"
 
 #include <aurore.hpp>
+#include <ctime>
 #include <string>
+#include <vector>
 #include <string_view>
 
 #include "action/download_flow.hpp"
@@ -28,11 +30,16 @@ int         s_idle = LOOK_EVERY;   // seconds since the last look (the first tur
 int         s_since_build = BUILD_EVERY;
 std::string s_sent;                // the document the agent has
 
+link_state::Watch        s_watch;    // what the queue looked like at the last look, to tell what happened since
+std::vector<std::string> s_events;   // events built and not yet taken by the agent (oldest first)
+constexpr size_t         EVENTS_KEPT = 8;   // beyond this, the oldest is dropped: an old event is worth less than none
+
 void gone_if_closed()
 {
     if (s_open && !bl_relay_connected()) {
         s_open = false;
         s_sent.clear();
+        s_events.clear();
         s_idle = 0;
         aurore::Logger::info("link: the agent went away");
         klog::warn("link", "relay no longer connected, session closed, looking again in {} s", LOOK_EVERY);
@@ -55,6 +62,8 @@ void look_for_agent()
     }
     s_open = true;
     s_sent.clear();             // the agent has nothing of ours yet
+    s_watch = {};               // what happened before the session is not told: the first look only learns
+    s_events.clear();
     s_since_build = BUILD_EVERY;
     aurore::Logger::info("link: publishing through the agent");
     klog::info("link", "session open with the agent (rc 0x{:08X})", rc);
@@ -75,6 +84,37 @@ void send_state()
     klog::debug("link", "state published: {} bytes, free space {}, rc {}", doc.size(), free_known ? "known" : "unknown", prc);
     if (prc == 0) s_sent = doc;
     else klog::warn("link", "state publish failed (rc {}), kept for the next build", prc);
+    gone_if_closed();
+}
+
+// Tells what the queue did since the last look (a download finished or failed, the queue emptied). Events are
+// not retained on the broker: one the agent cannot take now is tried again at the next turn.
+void send_events()
+{
+    for (const link_state::Event& e : link_state::watch_events(s_watch, download_flow::jobs())) {
+        const std::string doc = link_state::event_json(e, static_cast<int64_t>(std::time(nullptr)));
+        if (doc.empty()) {
+            klog::error("link", "event {} does not fit its document, dropped", e.type);
+            continue;
+        }
+        klog::info("link", "event: {} (pending {})", e.type, e.pending);
+        klog::verbose("link", "event document: {}", doc);
+        if (s_events.size() >= EVENTS_KEPT) {
+            klog::warn("link", "{} events waiting for the agent, the oldest dropped", s_events.size());
+            s_events.erase(s_events.begin());
+        }
+        s_events.push_back(doc);
+    }
+    while (s_open && !s_events.empty()) {
+        const std::string& doc = s_events.front();
+        const uint32_t     rc = bl_relay_publish("event", doc.data(), doc.size(), false);
+        if (rc != 0) {
+            klog::warn("link", "event publish failed (rc {}), {} kept for the next turn", rc, s_events.size());
+            break;
+        }
+        klog::debug("link", "event published: {} bytes, {} left", doc.size(), s_events.size() - 1);
+        s_events.erase(s_events.begin());
+    }
     gone_if_closed();
 }
 
@@ -114,6 +154,7 @@ void tick()
         bl_relay_close();
         s_open = false;
         s_sent.clear();
+        s_events.clear();
         s_idle = 0;
         klog::debug("link", "session closed (held={}, publish={})", s_held, config::get().link_publish);
         if (s_held) aurore::Logger::info("link: leaving the agent alone");
@@ -126,6 +167,7 @@ void tick()
         }
     } else {
         take_orders();
+        if (s_open) send_events();
         if (s_open && ++s_since_build >= BUILD_EVERY) {
             s_since_build = 0;
             send_state();
@@ -143,6 +185,7 @@ void hold(bool on)
         bl_relay_close();
         s_open = false;
         s_sent.clear();
+        s_events.clear();
     }
     if (!on) s_idle = LOOK_EVERY;   // look for the agent at the next turn
 }

@@ -95,6 +95,58 @@ void test_orders()
     CHECK(parse_order("pause_downloads", "PRESS") == Order::None);
     CHECK(parse_order("", "") == Order::None);
 }
+Job failed(const char* name, const char* why)
+{
+    Job j = job(State::Failed, name);
+    j.error = why;
+    return j;
+}
+
+void test_events()
+{
+    Watch w;
+    // The first look only learns: nothing is told of what was already there.
+    CHECK(watch_events(w, {job(State::Done, "Old"), job(State::Running, "A")}).empty());
+    CHECK(watch_events(w, {job(State::Done, "Old"), job(State::Running, "A")}).empty());   // nothing changed
+    // A finishes with B still waiting: finished, no empty queue.
+    auto ev = watch_events(w, {job(State::Done, "Old"), job(State::Done, "A", "Moon Racer"), job(State::Waiting, "B")});
+    CHECK(ev.size() == 1 && ev[0].type == "download_finished" && ev[0].title == "Moon Racer" && ev[0].pending == 1);
+    // B fails, the last one: failed, then the queue is empty.
+    ev = watch_events(w, {job(State::Done, "Old"), job(State::Done, "A", "Moon Racer"), failed("B", "no room")});
+    CHECK(ev.size() == 2 && ev[0].type == "download_failed" && ev[0].reason == "no room" && ev[0].pending == 0);
+    CHECK(ev[1].type == "queue_empty" && ev[1].pending == 0 && ev[1].title.empty());
+    // Told once.
+    CHECK(watch_events(w, {job(State::Done, "Old"), job(State::Done, "A", "Moon Racer"), failed("B", "no room")}).empty());
+    // A failed job tried again then running: nothing. A job removed by the user: nothing, no empty queue.
+    CHECK(watch_events(w, {job(State::Running, "B")}).empty());
+    CHECK(watch_events(w, {}).empty());
+    // A job added and finished between two looks is told as finished.
+    ev = watch_events(w, {job(State::Done, "C")});
+    CHECK(ev.size() == 2 && ev[0].type == "download_finished" && ev[1].type == "queue_empty");
+}
+
+void test_event_json()
+{
+    Watch w;
+    watch_events(w, {job(State::Running, "A")});
+    const auto ev = watch_events(w, {job(State::Done, "A", "He said \"hi\"")});
+    CHECK(ev.size() == 2);
+    const std::string text = event_json(ev[0], 1700000000);
+    CHECK(has(text, "\"schema\":1") && has(text, "\"event_type\":\"download_finished\"") && has(text, "\"ts\":1700000000"));
+    CHECK(has(text, "\"title\":\"He said \\\"hi\\\"\"") && has(text, "\"reason\":null") && has(text, "\"pending\":0"));
+    CHECK(has(event_json(ev[1], 0), "\"event_type\":\"queue_empty\"") && has(event_json(ev[1], 0), "\"title\":null"));
+    // A reason cut short at a character's edge, never in its middle; a title too long: no document.
+    std::string long_reason(EVENT_REASON_MAX - 1, 'x');
+    long_reason += "\xC3\xA9\xC3\xA9";   // two bytes a character, the cut falls inside the first one
+    Watch w2;
+    watch_events(w2, {job(State::Running, "A")});
+    const auto cut = watch_events(w2, {failed("A", long_reason.c_str())});
+    CHECK(cut.size() == 2 && cut[0].reason == std::string(EVENT_REASON_MAX - 1, 'x'));
+    Event big;
+    big.type = "download_finished";
+    big.title = std::string(2000, 'x');
+    CHECK(event_json(big, 0).empty());
+}
 }   // namespace
 
 int main()
@@ -105,5 +157,7 @@ int main()
     test_progress_bounds();
     test_escaping_and_size();
     test_orders();
-    return CHECK_DONE("link_state: counts, progress, last game, storage, escaping and orders assertions passed");
+    test_events();
+    test_event_json();
+    return CHECK_DONE("link_state: counts, progress, last game, storage, escaping, orders and events assertions passed");
 }
