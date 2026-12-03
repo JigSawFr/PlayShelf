@@ -40,7 +40,7 @@ Een game die alleen bekend is op zijn bestandsnaam, haalt zijn naam en pictogram
 
 *Info › Hulp en diagnose*:
 
-- **Een diagnoserapport exporteren** slaat er een op de SD-kaart op, om bij een [bugmelding](https://github.com/JigSawFr/PlayShelf/issues/new) te voegen. Het bevat nooit het serienummer van de console.
+- **Een diagnoserapport exporteren** slaat er een op de SD-kaart op, om bij een bugmelding te voegen. Het bevat nooit het serienummer van de console.
 - **Rapport versturen…** zet het in een geheime gist van je GitHub-account en toont de link ervan met een QR-code.
 - Zonder enig netwerk of account kan het rapport de console verlaten als foto's: in de ontwikkelaarsmodus, *Diagnoserapport tonen*, en dan toont **R** het als QR-codes (vier per pagina, het begin van het logboek weggelaten als het er te veel zouden worden). Fotografeer elke code, in willekeurige volgorde, en voer `python3 tools/decode_report.py photo1.jpg photo2.jpg …` uit (vereist `pip install zxing-cpp pillow zstandard`) om het rapport weer samen te stellen; voeg het bestand dat het schrijft toe aan de bugmelding.
 

@@ -40,7 +40,7 @@
 
 *關於 › 說明與診斷*：
 
-- **匯出診斷報告**會把報告儲存到 SD 卡，供你附在[錯誤回報](https://github.com/JigSawFr/PlayShelf/issues/new)中。它絕不包含主機的序號。
+- **匯出診斷報告**會把報告儲存到 SD 卡，供你附在錯誤回報中。它絕不包含主機的序號。
 - **傳送報告…**會把它放進你 GitHub 帳號中的私密 gist，並以 QR 碼顯示它的連結。
 - 完全沒有網路或帳號時，報告可以以照片的形式離開主機：在開發者模式中，選擇*顯示診斷報告*，然後按 **R** 以 QR 碼顯示（每頁四個，數量太多時會省略記錄的開頭）。為每個 QR 碼拍照，順序不拘，然後執行 `python3 tools/decode_report.py photo1.jpg photo2.jpg …`（需要 `pip install zxing-cpp pillow zstandard`）把報告重新組合起來；把它寫出的檔案附在錯誤回報中。
 

@@ -40,7 +40,7 @@ Un gioco noto solo dal nome del file prende il suo nome e la sua icona dal datab
 
 *Informazioni › Aiuto e diagnostica*:
 
-- **Esporta un rapporto di diagnostica** ne salva uno sulla scheda SD, da allegare a una [segnalazione di bug](https://github.com/JigSawFr/PlayShelf/issues/new). Non contiene mai il numero di serie della console.
+- **Esporta un rapporto di diagnostica** ne salva uno sulla scheda SD, da allegare a una segnalazione di bug. Non contiene mai il numero di serie della console.
 - **Invia un rapporto…** lo mette in un gist segreto del tuo account GitHub e mostra il suo link con un codice QR.
 - Senza alcuna rete o account, il rapporto può lasciare la console sotto forma di fotografie: in modalità sviluppatore, *Mostra il rapporto di diagnostica*, poi **R** lo mostra come codici QR (quattro per pagina, con l'inizio del log tralasciato se sarebbero troppi). Fotografa ogni codice, in qualsiasi ordine, ed esegui `python3 tools/decode_report.py photo1.jpg photo2.jpg …` (richiede `pip install zxing-cpp pillow zstandard`) per ricomporre il rapporto; allega alla segnalazione di bug il file che scrive.
 

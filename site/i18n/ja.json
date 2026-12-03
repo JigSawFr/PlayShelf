@@ -122,6 +122,7 @@
   "next": "次へ",
   "anchor_link": "このセクションへのリンク",
   "report_bug": "問題を報告",
+  "report_bug_soon": "問題を報告 · 近日公開",
   "releases_feed": "リリースのフィード (Atom)",
   "changelog_older": "以前のバージョン",
   "copy": "コピー",
