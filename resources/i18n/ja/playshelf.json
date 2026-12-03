@@ -294,8 +294,6 @@
         "mode": "起動モード",
         "mode_app": "アプリケーション（フルメモリー）",
         "mode_applet": "アプレット（アルバムから起動）",
-        "build": "ビルド",
-        "release_candidate": "リリース候補（プルリクエスト #{}）",
         "data": "データフォルダー",
         "section_system": "システム"
     },

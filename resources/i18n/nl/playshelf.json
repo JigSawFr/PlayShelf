@@ -294,8 +294,6 @@
         "mode": "Startmodus",
         "mode_app": "Applicatie (volledig geheugen)",
         "mode_applet": "Applet (gestart vanuit het album)",
-        "build": "Build",
-        "release_candidate": "releasekandidaat (pull request #{})",
         "data": "Gegevensmap",
         "section_system": "Systeem"
     },

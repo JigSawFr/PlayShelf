@@ -294,8 +294,6 @@
         "mode": "Modalità di avvio",
         "mode_app": "Applicazione (memoria completa)",
         "mode_applet": "Applet (avviato dall'album)",
-        "build": "Build",
-        "release_candidate": "candidata al rilascio (pull request n. {})",
         "data": "Cartella dei dati",
         "section_system": "Sistema"
     },

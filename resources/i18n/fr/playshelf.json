@@ -294,8 +294,6 @@
         "mode": "Mode de lancement",
         "mode_app": "Application (mémoire complète)",
         "mode_applet": "Applet (lancé depuis l'album)",
-        "build": "Build",
-        "release_candidate": "version candidate (pull request n°{})",
         "data": "Dossier des données",
         "section_system": "Système"
     },
