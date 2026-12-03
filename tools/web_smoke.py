@@ -66,7 +66,7 @@ os.makedirs(OUT, exist_ok=True)
 # used its 60 unauthenticated requests per hour.
 FIXED = "lang=en-US&theme=light&now=1791471600&still_focus=1&version=1.0.0:1a2b3c4&latest=offline&store=offline&dev_builds=offline"
 # What a start may take on a CI runner (software WebGL): the download, the
-# intro (2 s) and the start-up itself.
+# intro (0.8 s) and the start-up itself.
 START_S = 120
 # What a scenario may take at most: a start, its steps, its screens (the tour
 # plays for about a minute), with the others on the other cores.

@@ -41,7 +41,7 @@ class LoadingActivity : public aurore::Activity
         Screen,     // building the first screen
     };
 
-    static constexpr aurore::Time INTRO_US = 2000000;
+    static constexpr aurore::Time INTRO_US = 800000;
 
     void onContentAvailable() override;
     // `step` is running: its text under the bar, and the bar at its share
