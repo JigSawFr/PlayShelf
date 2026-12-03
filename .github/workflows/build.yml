@@ -154,7 +154,7 @@ jobs:
       # references; a pull request compares with them.
       KEEP: ${{ github.event_name != 'pull_request' && '1' || '0' }}
       # Playwright, pinned as web.yml's, for the demo's pictures.
-      PLAYWRIGHT_VERSION: 1.64.0
+      PLAYWRIGHT_VERSION: 1.65.3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
