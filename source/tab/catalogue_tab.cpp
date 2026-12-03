@@ -23,6 +23,7 @@
 #include "tab/filter_sheet.hpp"
 #include "ui/ui.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 #include "view/game_tile.hpp"
 #include "view/tool_chip.hpp"
 
@@ -247,6 +248,7 @@ void CatalogueTab::browse(const library::Filter& filter)
 
 void CatalogueTab::refresh()
 {
+    perf::Timed timed("Catalogue refresh");   // the diagnostic report's timings
     download_flow::show_pill();
     this->servers = library::load_servers();
     const library::Server* s = this->server();
@@ -344,6 +346,7 @@ void CatalogueTab::show_status()
 
 void CatalogueTab::build_grid(bool force)
 {
+    perf::Timed timed("Catalogue grid");   // the diagnostic report's timings
     const auto* data = this->shown_data.get();
     const library::Filter& f = s_filter;
     const std::string      key = std::format("{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}{}{}", s_query, s_order, s_section, f.genre, f.publisher,

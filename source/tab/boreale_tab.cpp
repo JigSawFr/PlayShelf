@@ -7,6 +7,7 @@
 #include "util/klog.hpp"
 #include "util/launcher.hpp"
 #include "util/paths.hpp"
+#include "util/perf.hpp"
 
 using namespace aurore::literals;
 
@@ -54,6 +55,7 @@ aurore::DetailCell* BorealeTab::cell(const boreale_apps_logic::App& app)
 
 void BorealeTab::refresh()
 {
+    perf::Timed timed("Boreale apps refresh");   // the diagnostic report's timings
     const auto apps = boreale_apps_logic::installed(paths::sd_root());
     // Built again only when it changed (each time the screen comes back,
     // after a dialog too: the focus stays where it was).

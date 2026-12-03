@@ -33,6 +33,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 #include "view/banner_card.hpp"
 #include "view/game_tile.hpp"
 #include "view/tool_chip.hpp"
@@ -174,6 +175,7 @@ HomeTab::~HomeTab()
 
 void HomeTab::refresh()
 {
+    perf::Timed timed("Home refresh");   // the diagnostic report's timings
     klog::debug("home", "refresh asked");
     download_flow::show_pill();
     this->build(false);
@@ -184,6 +186,7 @@ void HomeTab::refresh()
 
 void HomeTab::build(bool force)
 {
+    perf::Timed timed("Home build");   // the diagnostic report's timings
     const auto             snap = insights::now();
     const insights::Snapshot& s = *snap;
     const std::string      key = key_of(s);

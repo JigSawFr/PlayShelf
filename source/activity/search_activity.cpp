@@ -18,6 +18,7 @@
 #include "library/servers.hpp"
 #include "ui/ui.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 
 using namespace aurore::literals;
 namespace kit = cadran::kit;
@@ -97,6 +98,7 @@ void SearchActivity::onContentAvailable()
 
 void SearchActivity::rebuild()
 {
+    perf::Timed timed("Search results list");   // the diagnostic report's timings
     const std::vector<std::string> words = words_of(this->query);
     const bool                     related = long_words(words);
     const auto                     installed = library_flow::installed();

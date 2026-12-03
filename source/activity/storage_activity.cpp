@@ -19,6 +19,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 
 using namespace aurore::literals;
 namespace kit = cadran::kit;
@@ -150,6 +151,7 @@ aurore::DetailCell* StorageActivity::game_cell(const insights::Played& p)
 
 void StorageActivity::rebuild()
 {
+    perf::Timed timed("Storage list");   // the diagnostic report's timings
     const auto snap = insights::now();
     const auto games = installed_flow::games();
     const auto started = std::chrono::steady_clock::now();

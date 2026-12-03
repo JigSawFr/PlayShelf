@@ -23,6 +23,7 @@
 #include "util/config.hpp"
 #include "util/klog.hpp"
 #include "util/patches.hpp"
+#include "util/perf.hpp"
 #include "util/title_id.hpp"
 #include "view/cover_placeholder.hpp"
 #include "view/game_parts.hpp"
@@ -81,6 +82,7 @@ GameActivity::~GameActivity()
 
 void GameActivity::onContentAvailable()
 {
+    perf::Timed timed("Game screen open");   // the diagnostic report's timings
     klog::debug("game", "game screen content ready: {:016X}", this->page.title_id);
     if (auto* applet = dynamic_cast<aurore::AppletFrame*>(this->getContentView())) applet->setTitle(this->page.name);
     this->banner = new Banner();
@@ -457,6 +459,7 @@ void GameActivity::show_chips()
 // QR code. A section with nothing to say is left out.
 void GameActivity::fill_details_tab()
 {
+    perf::Timed timed("Game details list");   // the diagnostic report's timings
     facts->clearViews(true);
     klog::debug("game", "filling the details tab of {:016X}", this->page.title_id);
     const library::Facts           f = nlib_flow::facts(this->page.title_id);

@@ -25,6 +25,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 #include "util/title_id.hpp"
 #include "view/game_cell.hpp"
 #include "view/game_tile.hpp"
@@ -223,6 +224,7 @@ aurore::View* LibraryTab::create()
 
 void LibraryTab::refresh()
 {
+    perf::Timed timed("Library refresh");   // the diagnostic report's timings
     klog::debug("library", "refresh: {} view, order {}", s_homebrew ? "homebrew" : "games", std::to_underlying(s_order));
     download_flow::show_pill();
     homebrew_kind::show(kind_cell, s_homebrew);
@@ -257,6 +259,7 @@ void LibraryTab::refresh()
 
 void LibraryTab::show_games(std::shared_ptr<const std::vector<installed_flow::Game>> games)
 {
+    perf::Timed timed("Library games list");   // the diagnostic report's timings
     this->shown_games = std::move(games);
     const auto started = std::chrono::steady_clock::now();
     klog::debug("library", "showing {} console game(s)", this->shown_games ? this->shown_games->size() : 0);
