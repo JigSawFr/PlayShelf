@@ -12,6 +12,7 @@
 #include "util/klog.hpp"
 #include "util/launcher.hpp"
 #include "util/paths.hpp"
+#include "util/perf.hpp"
 
 using namespace aurore::literals;
 
@@ -155,6 +156,7 @@ aurore::DetailCell* NoticesActivity::other_cell(const shared_bell_logic::Other& 
 
 void NoticesActivity::rebuild()
 {
+    perf::Timed timed("Notices list");   // the diagnostic report's timings
     const auto all = notices::list();
     const auto from_others = others();
     klog::debug("notices", "rebuilding: {} entry(ies), {} other homebrew(s)", all.size(), from_others.size());

@@ -27,6 +27,7 @@
 #include "util/klog.hpp"
 #include "util/config.hpp"
 #include "util/paths.hpp"
+#include "util/perf.hpp"
 #include "util/splice.hpp"
 
 using namespace aurore::literals;
@@ -547,6 +548,7 @@ void PreferencesTab::show_share()
 
 void PreferencesTab::refresh()
 {
+    perf::Timed timed("Preferences refresh");   // the diagnostic report's timings
     const auto& cfg = config::get();
     look.refresh();
     start_tab->setDetailText(tab_name(config::START_TABS[index_of(config::START_TABS, cfg.start_tab)]));

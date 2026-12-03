@@ -9,6 +9,7 @@
 #include "action/library_icons.hpp"
 #include "ui/ui.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 #include "view/game_tile.hpp"
 #include "view/tool_chip.hpp"
 
@@ -144,6 +145,7 @@ void HomebrewPanel::present(const std::shared_ptr<const homebrew_flow::Loaded>& 
 
 void HomebrewPanel::rebuild()
 {
+    perf::Timed timed("Homebrew list");   // the diagnostic report's timings
     if (!this->data) {
         klog::debug("homebrew", "rebuild: no data, failed \"{}\"", this->why_failed);
         this->shown_count = 0;

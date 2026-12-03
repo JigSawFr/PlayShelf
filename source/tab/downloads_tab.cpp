@@ -18,6 +18,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 #include "util/title_id.hpp"
 #include "view/banner_card.hpp"
 #include "view/cover_placeholder.hpp"
@@ -133,6 +134,7 @@ DownloadsTab::~DownloadsTab()
 
 void DownloadsTab::refresh()
 {
+    perf::Timed timed("Downloads refresh");   // the diagnostic report's timings
     download_flow::show_pill();
     this->update();
 }
@@ -173,6 +175,7 @@ void DownloadsTab::set_hints()
 
 void DownloadsTab::update()
 {
+    perf::Timed timed("Downloads list");   // the diagnostic report's timings
     const auto& jobs = download_flow::jobs();
     const auto  groups = download::groups(jobs);
     bool        same = groups.size() == this->rows.size();

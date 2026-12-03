@@ -13,6 +13,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 #include "util/update.hpp"
 #include "view/made_in_france.hpp"
 
@@ -80,6 +81,7 @@ AboutTab::AboutTab()
 
 void AboutTab::refresh()
 {
+    perf::Timed timed("About refresh");   // the diagnostic report's timings
     klog::debug("about", "refresh: version {}, latest known \"{}\", last check \"{}\"", app::version(),
                 config::get().update_latest, config::get().update_checked);
     boreale->setDetailText(ui::opens(BorealeTab::names()));

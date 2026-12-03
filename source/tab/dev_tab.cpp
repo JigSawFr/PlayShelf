@@ -11,6 +11,7 @@
 #include "util/config.hpp"
 #include "util/klog.hpp"
 #include "util/paths.hpp"
+#include "util/perf.hpp"
 
 using namespace aurore::literals;
 
@@ -107,6 +108,7 @@ DevTab::DevTab()
 
 void DevTab::refresh()
 {
+    perf::Timed timed("Developer refresh");   // the diagnostic report's timings
     // How PlayShelf was opened and where it keeps its files.
     SysInfo si;
     sysinfo_get(&si);
