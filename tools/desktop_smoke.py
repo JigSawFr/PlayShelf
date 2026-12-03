@@ -3,8 +3,8 @@
 
 Starts build-desktop/playshelf on an X display (Xvfb), opens every tab, the
 pickers of Preferences, the quick settings (−), About › Help & diagnostics
-and, with the developer mode turned on by seven presses of Y on About ›
-Version, the developer tools and the diagnostic report; it fails if the app
+and, with the developer mode turned on by seven presses of Y on About's
+header, About › Developer and the diagnostic report; it fails if the app
 dies on the way (Aurore throws on unknown XML attributes, missing views,
 …). Screenshots of each screen are written to the output folder.
 
@@ -381,23 +381,30 @@ if JOURNAL:
     time.sleep(4)                # the demo's pictures come
     key("Down", 4)               # Preferences
     key("Right")                 # into Preferences: the language tile
-    go_to("Journal level", "Down", 60)
+    go_to("Level recorded", "Down", 60)
     shot("01_logs_section")
     key("Return")
     shot("02_level_picker")      # Debug and Verbose offered: developer mode is on
     key("Escape")
-    go_to("Open the journal", "Down", 20)
+    go_to("Open the app's journal", "Up", 20)
     shot("03_logs_rotation")
     key("Return")
+    if not logged("journal: "):
+        time.sleep(2)
+    if not logged("journal: ") or logged("journal: 0 of 0 lines"):
+        fail("the journal screen shows no line")
     time.sleep(1)
-    shot("04_journal_verbose")   # the lines of this start, the newest at the bottom
-    key("y")                     # the level shown
+    shot("04_journal_verbose")   # boreale-kit's screen: this start's lines, the newest at the bottom
+    key("Right")                 # into the side panel
+    go_to("Level shown", "Down", 15)
+    key("Return")
     shot("05_journal_level_picker")
     key("Down", 2)
     key("Return")                # Info
     time.sleep(1)
     shot("06_journal_info")
-    key("x")                     # the module
+    go_to("Module", "Down", 15)
+    key("Return")
     shot("07_journal_module_picker")
     key("Escape")
     key("Escape")
@@ -528,20 +535,25 @@ shot("06_about")
 key("minus")
 shot("07_quick_settings")
 key("Escape")
-# Seven presses of Y on About › Version turn the developer mode on.
+# Seven presses of Y on About's header (boreale-kit's card, the first thing
+# the focus reaches) turn the developer mode on.
 key("Right")
-go_to("Version", "Up")
 key("y", 7)
 if not logged("developer mode: on"):
-    fail("seven presses of Y on Version did not turn the developer mode on")
+    fail("seven presses of Y on the header did not turn the developer mode on")
 shot("08_dev_enabled")
-go_to("Help & diagnostics")
+go_to("Help & diagnostics", "Down", 40)
 key("Return")
 # The seven presses' toasts gone (each on its own timer: one still fading
 # out or not depended on a few milliseconds), the screen alone.
 pause(6)
 shot("09_help")
-go_to("Show the diagnostic report")
+key("Escape")
+go_to("Developer", "Down", 10)
+key("Return")
+time.sleep(1)
+shot("09_developer")
+go_to("Show the diagnostic report", "Down", 40)
 key("Return")
 time.sleep(1)
 shot("10_dev_report")

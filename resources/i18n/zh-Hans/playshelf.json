@@ -22,8 +22,7 @@
     },
     "common": {
         "unavailable": "不可用",
-        "no_limit": "无限制",
-        "line": "{}：{}"
+        "no_limit": "无限制"
     },
     "init_error": {
         "title": "PlayShelf",
@@ -280,16 +279,9 @@
         "featured": "待补全"
     },
     "tiles": {
-        "upload": "发送报告…",
-        "text_size": "文字大小",
         "start_tab": "启动时显示"
     },
     "tools": {
-        "section_diag": "诊断",
-        "export": "导出诊断报告",
-        "export_note": "已保存到 {}。请附在错误报告中。其中绝不包含序列号。",
-        "section_start": "入门",
-        "section_update": "更新",
         "logs_keep": "保留报告数",
         "logs_keep_all": "全部",
         "logs_keep_n": "最新 {} 份",
@@ -298,47 +290,25 @@
         "logs_days_n": "{} 天",
         "logs_keep_mb": "报告占用空间",
         "logs_note": "适用于 {} 中的诊断报告、崩溃文件、会话日志和在线发送的报告链接，各自分别计算，在启动时和更改限制时执行。最新的一份始终保留。",
-        "language": "语言",
-        "theme": "主题",
         "start_tab": "启动时显示",
-        "section_about": "关于",
-        "version": "版本",
         "mode": "启动模式",
         "mode_app": "应用（完整内存）",
         "mode_applet": "小程序（从相册启动）",
         "data": "数据文件夹",
-        "license": "许可证",
-        "source": "源代码",
-        "update": "检查更新",
-        "update_daily": "每天检查更新",
-        "sphaira_entry": "在 sphaira 的 GitHub 菜单中显示",
-        "update_last": "上次检查：{}",
-        "flag_read_only": "只读",
-        "flag_dev": "开发者",
-        "upload_note": "将报告发送到你 GitHub 账号中的私密 gist（如需要先登录），并显示其链接和二维码：把它交给帮助你的人，或用它提交错误报告。"
+        "section_system": "系统"
     },
     "about": {
         "changelog_full": "完整更新列表",
-        "credits_open": "致谢与许可证",
-        "credit_author": "开发者",
-        "credit_ui": "界面",
-        "credit_family": "所属",
         "section_support": "支持 PlayShelf",
         "support_note": "PlayShelf 免费、开源且无广告。如果它对您有帮助，可以支持它的开发：用手机扫描二维码（选中可放大）。",
         "whats_new_close": "继续",
-        "changelog_hint": "更新内容",
         "credit_base": "基于",
         "version_newer": "{}（{} 可用）",
         "boreale": "Boréale 自制软件"
     },
     "prefs": {
-        "section_app": "应用",
-        "intro": "显示开场画面 2 秒",
-        "support_reminder": "每月提醒一次支持 PlayShelf",
         "notices_others": "其他 Boréale homebrew 的通知",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
-        "look_shared": "与其他 Boréale 自制软件外观相同",
-        "effects": "视觉效果",
         "effects_values": {
             "full": "始终完整",
             "auto": "自动：电视上完整",
@@ -350,36 +320,16 @@
         "title": "有可用更新"
     },
     "dev": {
-        "section": "开发者",
-        "mode": "开发者模式",
-        "read_only": "只读模式",
-        "report": "查看诊断报告",
         "report_title": "诊断报告",
-        "clear_cache": "清除缓存",
-        "clear_logs": "删除日志文件",
-        "frame_stats": "帧统计",
-        "frame_stats_note": "PlayShelf 打开期间，每秒在 logs/frame_stats.txt 写一行：模式（电视或掌机）与画面尺寸、显示的画面、每秒帧数、界面每帧的计算时间（平均与最大，毫秒）、两帧间隔（平均与最大）以及迟到的帧数（超过 20 毫秒）。要比较不同画面，或背景光晕开启与关闭：每个画面不做任何操作停留 30 秒，先电视模式再掌机模式。每次开启时文件都会重新开始。",
-        "frame_stats_on": "每秒一行，写入 {}",
-        "frame_stats_wait": "一秒后出现第一行…",
-        "mode_off_body": "关闭开发者模式？“关于 › 帮助与诊断”末尾的开发者工具会消失，游戏时间记录也会停止。在“关于”的“版本”上按 Y 七次即可恢复。",
-        "mode_off_confirm": "关闭",
-        "read_only_off_body": "退出只读模式？之后 PlayShelf 可以再次更改主机（安装、删除）。",
-        "read_only_off_confirm": "允许更改",
-        "already_on": "开发者模式已开启。",
-        "enabled": "开发者模式已开启：请查看“关于 › 帮助与诊断”末尾。",
-        "presses_left": "再按{}次即可开启开发者模式。",
-        "presses_left_one": "再按1次即可开启开发者模式。",
-        "glow": "背景光晕"
+        "enabled": "开发者模式已开启：请查看“关于 › 开发者”。",
+        "cpu_boost": "安装时提升 CPU 频率",
+        "section_install": "安装"
     },
     "dev_build": {
         "open": "安装其他构建",
         "install": "安装",
         "sign_in": "登录 GitHub 以获取 main 和拉取请求的构建",
         "open_github": "在 GitHub 上查看"
-    },
-    "github": {
-        "not_signed_in": "未登录",
-        "signed_in_short": "已登录"
     },
     "quick": {
         "hint": "语言和主题"
@@ -917,7 +867,6 @@
         "with_update": ", with the installed update merged in"
     },
     "logs": {
-        "level": "日志级别",
         "level_values": {
             "error": "错误",
             "warn": "警告",
@@ -931,20 +880,6 @@
             "info": "实时记录发生的事（默认）",
             "debug": "步骤及其耗时和代码",
             "verbose": "每次交换和每个值"
-        },
-        "max_kb": "日志文件大小",
-        "size_kb": "{} KB",
-        "size_mb": "{} MB",
-        "keep_files": "保留的旧分段",
-        "files_n": "{}"
-    },
-    "journal": {
-        "title": "日志",
-        "open": "打开日志",
-        "level": "级别",
-        "module": "模块",
-        "all_modules": "所有模块",
-        "empty": "此级别下日志为空。",
-        "count": "{} 行"
+        }
     }
 }

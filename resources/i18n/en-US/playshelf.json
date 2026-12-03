@@ -22,8 +22,7 @@
     },
     "common": {
         "unavailable": "Unavailable",
-        "no_limit": "No limit",
-        "line": "{}: {}"
+        "no_limit": "No limit"
     },
     "init_error": {
         "title": "PlayShelf",
@@ -280,16 +279,9 @@
         "featured": "Something to get"
     },
     "tiles": {
-        "upload": "Send a report…",
-        "text_size": "Text size",
         "start_tab": "Start on"
     },
     "tools": {
-        "section_diag": "Diagnostics",
-        "export": "Export a diagnostic report",
-        "export_note": "Saved in {}. Attach it to a bug report. It never contains the serial number.",
-        "section_start": "Getting started",
-        "section_update": "Updates",
         "logs_keep": "Reports kept",
         "logs_keep_all": "All",
         "logs_keep_n": "The {} newest",
@@ -298,47 +290,25 @@
         "logs_days_n": "{} days",
         "logs_keep_mb": "Space for reports",
         "logs_note": "Applies to the diagnostic reports, the crash files, the session logs and the links of the reports sent online in {}, each on its own, at start-up and when a limit changes. The newest one always stays.",
-        "language": "Language",
-        "theme": "Theme",
         "start_tab": "Start on",
-        "section_about": "About",
-        "version": "Version",
         "mode": "Launch mode",
         "mode_app": "Application (full memory)",
         "mode_applet": "Applet (launched from the album)",
         "data": "Data folder",
-        "license": "License",
-        "source": "Source code",
-        "update": "Check for updates",
-        "update_daily": "Check for updates every day",
-        "sphaira_entry": "Entry in sphaira's GitHub menu",
-        "update_last": "Last checked {}",
-        "flag_read_only": "read-only",
-        "flag_dev": "developer",
-        "upload_note": "Sends a report to a secret gist in your GitHub account (sign in first if needed) and shows its link with a QR code: give it to whoever helps you, or open a bug report with it."
+        "section_system": "System"
     },
     "about": {
         "changelog_full": "Full list of changes",
-        "credits_open": "Credits and license",
-        "credit_author": "Developer",
-        "credit_ui": "Interface",
-        "credit_family": "Part of",
         "section_support": "Support PlayShelf",
         "support_note": "PlayShelf is free, open source and has no ads. If you find it useful, you can support its development: scan a code with your phone (select it to enlarge it).",
         "whats_new_close": "Continue",
-        "changelog_hint": "Changes",
         "credit_base": "Built on",
         "version_newer": "{} ({} available)",
         "boreale": "Boréale homebrews"
     },
     "prefs": {
-        "section_app": "App",
-        "intro": "Show the intro for 2 seconds",
-        "support_reminder": "Remind me once a month to support PlayShelf",
         "notices_others": "The other Boréale homebrews' notifications",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
-        "look_shared": "Same look as the other Boréale homebrews",
-        "effects": "Visual effects",
         "effects_values": {
             "full": "Always full",
             "auto": "Automatic: full on the TV",
@@ -350,36 +320,16 @@
         "title": "Update available"
     },
     "dev": {
-        "section": "Developer",
-        "mode": "Developer mode",
-        "read_only": "Read-only mode",
-        "report": "Show the diagnostic report",
         "report_title": "Diagnostic report",
-        "clear_cache": "Clear the cache",
-        "clear_logs": "Delete the log files",
-        "frame_stats": "Frame statistics",
-        "frame_stats_note": "One line every second while PlayShelf is open, in logs/frame_stats.txt: the mode (docked or handheld) and the frame size, the screen shown, the frames per second, the UI's own computing time per frame (mean and maximum, in ms), the interval between two frames (mean and maximum) and how many frames came late (more than 20 ms). To compare screens, or the background glow on and off: leave each screen shown for 30 s without touching anything, docked then handheld. The file starts over each time this is turned on.",
-        "frame_stats_on": "One line every second in {}",
-        "frame_stats_wait": "First line in a second…",
-        "mode_off_body": "Turn developer mode off? Its tools leave the end of About › Help & diagnostics and the play-timer recording stops. Seven presses of Y on About › Version bring them back.",
-        "mode_off_confirm": "Turn off",
-        "read_only_off_body": "Leave read-only mode? PlayShelf can then change the console again (install, remove).",
-        "read_only_off_confirm": "Allow changes",
-        "already_on": "Developer mode is already on.",
-        "enabled": "Developer mode is on: see the end of About › Help & diagnostics.",
-        "presses_left": "{} more presses to turn on developer mode.",
-        "presses_left_one": "1 more press to turn on developer mode.",
-        "glow": "Background glow"
+        "enabled": "Developer mode is on: see About › Developer.",
+        "cpu_boost": "CPU boost while installing",
+        "section_install": "Installing"
     },
     "dev_build": {
         "open": "Install another build",
         "install": "Install",
         "sign_in": "Sign in to GitHub for the builds of main and pull requests",
         "open_github": "See on GitHub"
-    },
-    "github": {
-        "not_signed_in": "Not signed in",
-        "signed_in_short": "Signed in"
     },
     "quick": {
         "hint": "Language & theme"
@@ -917,7 +867,6 @@
         "with_update": ", with the installed update merged in"
     },
     "logs": {
-        "level": "Journal level",
         "level_values": {
             "error": "Error",
             "warn": "Warning",
@@ -931,20 +880,6 @@
             "info": "What happens, as it happens (default)",
             "debug": "Steps with their durations and codes",
             "verbose": "Every exchange and value"
-        },
-        "max_kb": "Journal file size",
-        "size_kb": "{} KB",
-        "size_mb": "{} MB",
-        "keep_files": "Older parts kept",
-        "files_n": "{}"
-    },
-    "journal": {
-        "title": "Journal",
-        "open": "Open the journal",
-        "level": "Level",
-        "module": "Module",
-        "all_modules": "Every module",
-        "empty": "Nothing in the journal at this level.",
-        "count": "{} lines"
+        }
     }
 }

@@ -9,19 +9,17 @@
 
 #include "action/changes_flow.hpp"
 #include "activity/agent_activity.hpp"
-#include "activity/journal_activity.hpp"
 #include "activity/link_conf_activity.hpp"
+#include "activity/log_activity.hpp"
 #include "action/download_flow.hpp"
+#include "action/log_prefs_flow.hpp"
 #include "action/log_prune_flow.hpp"
-#include "action/log_settings_flow.hpp"
-#include "action/logs_flow.hpp"
 #include "action/not_interested.hpp"
 #include "action/notices.hpp"
 #include "action/titledb_flow.hpp"
 #include "action/peer_flow.hpp"
 #include "action/popular_flow.hpp"
 #include "action/screen_flow.hpp"
-#include "action/update_flow.hpp"
 #include "install/split_stream.hpp"
 #include "ui/festive_overlay.hpp"
 #include "ui/ui.hpp"
@@ -29,6 +27,7 @@
 #include "util/klog.hpp"
 #include "util/config.hpp"
 #include "util/paths.hpp"
+#include "util/splice.hpp"
 
 using namespace aurore::literals;
 
@@ -56,19 +55,6 @@ std::string screen_off_text(int n)
 
 constexpr int SCREEN_OFF_MINUTES[] = { 0, 2, 5, 10, 15, 30 };
 
-std::string log_level_text(const std::string& level)
-{
-    return aurore::getStr("playshelf/logs/level_values/" + level);
-}
-std::string log_kb_text(int kb)
-{
-    return kb >= 1024 ? aurore::getStr("playshelf/logs/size_mb", kb / 1024) : aurore::getStr("playshelf/logs/size_kb", kb);
-}
-std::string log_files_text(int n)
-{
-    return aurore::getStr("playshelf/logs/files_n", n);
-}
-
 // The limits of the reports and crash files kept (config logs_keep*).
 std::string logs_keep_text(int n)
 {
@@ -83,11 +69,11 @@ std::string logs_mb_text(int n)
     return n == 0 ? "playshelf/common/no_limit"_i18n : kit_text::str("dev/size_mb", n);
 }
 
-// A picker over `values` for `field`: the limit applies at once, and the
-// files past the limits of the reports are removed.
+// A picker over `values` for one of the limits of the reports kept: the limit
+// applies at once, and the files past it are removed.
 template <size_t N>
 void pick_limit(const std::string& title, const int (&values)[N], int& field, std::string (*text)(int),
-                std::function<void()> done, bool prune)
+                std::function<void()> done)
 {
     std::vector<std::string> labels;
     int selected = 0;
@@ -95,12 +81,11 @@ void pick_limit(const std::string& title, const int (&values)[N], int& field, st
         labels.push_back(text(values[i]));
         if (values[i] == field) selected = (int)i;
     }
-    ui::pick(title, labels, selected, [&values, &field, done, prune](int i) {
-        klog::info("logs", "{} {} -> {}", prune ? "reports kept" : "rotation", field, values[i]);
+    ui::pick(title, labels, selected, [&values, &field, done](int i) {
+        klog::info("logs", "reports kept {} -> {}", field, values[i]);
         field = values[i];
         ui::save_config();
-        if (prune) log_prune_flow::run();
-        else logs_flow::apply();
+        log_prune_flow::run();
         done();
     });
 }
@@ -145,37 +130,27 @@ void save_sources()
 }   // namespace
 
 PreferencesTab::PreferencesTab()
-    : TabBase("xml/tab/preferences.xml", false), list(this)
+    : TabBase("xml/tab/preferences.xml", false), list(this), look(prefs_rows::Hooks{
+          []() { return config::get().intro; },
+          [](bool on) {
+              klog::info("prefs", "intro: {} -> {}", config::get().intro, on);
+              config::get().intro = on;
+              ui::save_config();
+          },
+          []() { return config::get().look_shared; },
+          [](bool on) {
+              klog::info("prefs", "look_shared: {} -> {}", config::get().look_shared, on);
+              config::get().look_shared = on;
+              ui::save_prefs();
+          } })
 {
-    language->registerClickAction([this](aurore::View*) {
-        ui::pick_language(this->refresher());
-        return true;
-    });
-
-    theme->registerClickAction([this](aurore::View*) {
-        ui::pick_theme(this->refresher());
-        return true;
-    });
-    // The theme's colours: PlayShelf's own, Aurore's presets or the user's
-    // files (sd:/config/playshelf/themes, docs/themes.md), switched at once.
-    palette->registerClickAction([this](aurore::View*) {
-        ui::pick_palette(this->refresher());
-        return true;
-    });
-    text_size->registerClickAction([this](aurore::View*) {
-        ui::pick_text_size(this->refresher());
-        return true;
-    });
-    effects->registerClickAction([this](aurore::View*) {
-        std::vector<std::string> labels;
-        for (const char* e : config::EFFECTS) labels.push_back(aurore::getStr(std::string("playshelf/prefs/effects_values/") + e));
-        ui::pick("playshelf/prefs/effects"_i18n, labels, index_of(config::EFFECTS, config::get().look.effects), [this](int i) {
-            config::get().look.effects = config::EFFECTS[i];   // the next frame draws by it
-            ui::save_config();
-            this->refresh();
-        });
-        return true;
-    });
+    // The "App" lines and the intro, decor and support switches: boreale-kit's.
+    look.set_on_change(this->refresher());
+    look.add_look(look_box);
+    look.add_reminders(reminders_box);
+    // The rows go where their boxes stand: cadran::List dresses the column's own lines.
+    splice::into_parent(look_box);
+    splice::into_parent(reminders_box);
 
     start_tab->registerClickAction([this](aurore::View*) {
         std::vector<std::string> labels;
@@ -192,23 +167,6 @@ PreferencesTab::PreferencesTab()
         return true;
     });
 
-    intro->init("playshelf/prefs/intro"_i18n, config::get().intro, [](bool on) {
-        klog::info("prefs", "intro: {} -> {}", config::get().intro, on);
-        config::get().intro = on;
-        ui::save_config();
-    });
-    // The seasonal decor of the kit (garland, snow, sleigh...): ui/festive_overlay.
-    festive->init(ui::festive_setting_label(), config::get().festive, [](bool on) {
-        klog::info("prefs", "festive: {} -> {}", config::get().festive, on);
-        config::get().festive = on;
-        ui::save_config();
-    });
-    // Support PlayShelf once a month at start-up (action/support_flow).
-    support_reminder->init("playshelf/prefs/support_reminder"_i18n, config::get().support_reminder, [](bool on) {
-        klog::info("prefs", "support_reminder: {} -> {}", config::get().support_reminder, on);
-        config::get().support_reminder = on;
-        ui::save_config();
-    });
     // The other Boréale homebrews' notices in the bell (action/notices).
     notices_others->init("playshelf/prefs/notices_others"_i18n, config::get().notices_others, [](bool on) {
         klog::info("prefs", "notices_others: {} -> {}", config::get().notices_others, on);
@@ -234,15 +192,6 @@ PreferencesTab::PreferencesTab()
         aurore::Application::pushActivity(new LinkConfActivity());
         return true;
     });
-    // The language, theme, text size and effects shared with the other
-    // Boréale homebrews (action/shared_look): turned on, PlayShelf's become
-    // theirs at their next start.
-    look_shared->init("playshelf/prefs/look_shared"_i18n, config::get().look_shared, [](bool on) {
-        klog::info("prefs", "look_shared: {} -> {}", config::get().look_shared, on);
-        config::get().look_shared = on;
-        ui::save_prefs();
-    });
-
     // How downloads run: the console stays awake, the connections of one,
     // the packages fetched ahead, the screen turned off.
     keep_awake->init("playshelf/downloads/keep_awake"_i18n, config::get().keep_awake, [](bool on) {
@@ -324,25 +273,6 @@ PreferencesTab::PreferencesTab()
         return true;
     });
 
-    // How PlayShelf updates (checking now is in About, by the version).
-    update_daily->init("playshelf/tools/update_daily"_i18n, config::get().update_daily, [](bool on) {
-        klog::info("prefs", "update_daily: {} -> {}", config::get().update_daily, on);
-        config::get().update_daily = on;
-        ui::save_config();
-    });
-    update_via->registerClickAction([this](aurore::View*) {
-        update_flow::choose_method(this->refresher());
-        return true;
-    });
-    // PlayShelf's own entry in sphaira's GitHub menu (written when sphaira is
-    // there, removed when off).
-    sphaira_entry->init("playshelf/tools/sphaira_entry"_i18n, config::get().sphaira_entry, [](bool on) {
-        klog::info("prefs", "sphaira_entry: {} -> {}", config::get().sphaira_entry, on);
-        config::get().sphaira_entry = on;
-        ui::save_config();
-        update_flow::sync_sphaira_entry();
-    });
-
     // The title database: fetched, its sources.
     titledb->registerClickAction([this](aurore::View*) {
         this->titledb_sheet();
@@ -399,71 +329,55 @@ PreferencesTab::PreferencesTab()
     });
     this->titledb_listener = titledb_flow::listen(ui::guarded(this->alive, [this]() { this->show_titledb(); }));
 
-    // Preferences › Logs: the journal's level and rotation (action/logs_flow),
-    // what is kept of the reports, and the journal of this run.
+    // Preferences › Logs: what the journal records and how its files rotate (boreale-kit's
+    // action/log_prefs_flow), what is kept of the reports, and the journal of this run.
     log_level->registerClickAction([this](aurore::View*) {
-        // Debug and Verbose are developer levels: offered with developer mode only.
-        const auto offered = log_settings_flow::levels();
-        std::vector<std::string> labels, details;
-        int selected = 0;
-        for (size_t i = 0; i < offered.size(); i++) {
-            labels.push_back(log_level_text(offered[i]));
-            details.push_back(aurore::getStr("playshelf/logs/detail_values/" + offered[i]));
-            if (offered[i] == log_settings_flow::level()) selected = (int)i;
-        }
-        ui::pick("playshelf/logs/level"_i18n, labels, selected, [this, offered](int i) {
-            klog::info("prefs", "log_level: {} -> {}", config::get().log_level, offered[i]);
-            config::get().log_level = offered[i];
-            logs_flow::apply();
-            ui::save_config();
-            this->refresh();
-        }, true, details);
+        log_prefs_flow::pick_level(this->refresher());
         return true;
     });
     log_max_kb->registerClickAction([this](aurore::View*) {
-        pick_limit("playshelf/logs/max_kb"_i18n, config::LOG_MAX_KB, config::get().log_max_kb, log_kb_text,
-                   this->refresher(), false);
+        log_prefs_flow::pick_max_kb(this->refresher());
         return true;
     });
     log_keep_files->registerClickAction([this](aurore::View*) {
-        pick_limit("playshelf/logs/keep_files"_i18n, config::LOG_KEEP_FILES, config::get().log_keep_files, log_files_text,
-                   this->refresher(), false);
+        log_prefs_flow::pick_keep_files(this->refresher());
         return true;
     });
     logs_keep->registerClickAction([this](aurore::View*) {
         pick_limit("playshelf/tools/logs_keep"_i18n, config::LOGS_KEEP, config::get().logs_keep, logs_keep_text,
-                   this->refresher(), true);
+                   this->refresher());
         return true;
     });
     logs_keep_days->registerClickAction([this](aurore::View*) {
         pick_limit("playshelf/tools/logs_keep_days"_i18n, config::LOGS_KEEP_DAYS, config::get().logs_keep_days,
-                   logs_days_text, this->refresher(), true);
+                   logs_days_text, this->refresher());
         return true;
     });
     logs_keep_mb->registerClickAction([this](aurore::View*) {
         pick_limit("playshelf/tools/logs_keep_mb"_i18n, config::LOGS_KEEP_MB, config::get().logs_keep_mb, logs_mb_text,
-                   this->refresher(), true);
+                   this->refresher());
         return true;
     });
-    journal->registerClickAction([](aurore::View*) {
-        aurore::Application::pushActivity(new JournalActivity());
+    log_open->registerClickAction([](aurore::View*) {
+        aurore::Application::pushActivity(new LogActivity(LogActivity::Source::App));
         return true;
     });
     logs_note->setSingleLine(false);
-    logs_note->setText(aurore::getStr("playshelf/tools/logs_note", paths::logs_dir()));
+    logs_note->setText(kit_text::str("log/note") + "\n\n" + aurore::getStr("playshelf/tools/logs_note", paths::logs_dir()));
 
-    this->list.tiles({ { "pf_language", "language" }, { "pf_theme", "contrast" }, { "pf_text_size", "eye" },
-                       { "pf_start_tab", "home" } }, false);
-    this->list.apply({ { "pf_palette", "pencil" }, { "pf_effects", "sparkle" }, { "pf_look_shared", "palette" }, { "pf_intro", "bolt" }, { "pf_festive", "sparkle" },
-                       { "pf_support_reminder", "heart" }, { "pf_notices_others", "bell" }, { "pf_link_publish", "upload" }, { "pf_agent", "server" }, { "pf_link_conf", "globe" },
-                       { "pf_keep_awake", "bolt" }, { "pf_saves_before_update", "save" }, { "pf_share_files", "upload" }, { "pf_compression", "save" }, { "pf_connections", "server" },
-                       { "pf_prefetch", "folder" }, { "pf_screen_off", "eye" },
-                       { "pf_update_daily", "calendar" }, { "pf_update_via", "server" }, { "pf_sphaira_entry", "download" },
-                       { "pf_titledb", "shelf" }, { "pf_title_sources", "list" }, { "pf_nlib_api", "globe" },
-                       { "pf_popular_online", "bolt" }, { "pf_atlas_pictures", "globe" }, { "pf_atlas_data", "calendar" }, { "pf_not_interested", "eye" },
-                       { "pf_log_level", "activity" }, { "pf_log_max_kb", "save" }, { "pf_log_keep_files", "folder" },
-                       { "pf_logs_keep", "folder" }, { "pf_logs_keep_days", "calendar" }, { "pf_logs_keep_mb", "save" },
-                       { "pf_journal", "file" } });
+    std::vector<std::pair<const char*, const char*>> tiles, lines = { { "pf_start_tab", "home" } };
+    for (const auto& t : prefs_rows::TILES) tiles.emplace_back(t.id, t.icon);
+    for (const auto& i : prefs_rows::ICONS) lines.emplace_back(i.id, i.icon);
+    this->list.tiles(tiles, false);
+    lines.insert(lines.end(), {
+        { "pf_notices_others", "bell" }, { "pf_link_publish", "upload" }, { "pf_agent", "server" }, { "pf_link_conf", "globe" },
+        { "pf_keep_awake", "bolt" }, { "pf_saves_before_update", "save" }, { "pf_share_files", "upload" }, { "pf_compression", "save" }, { "pf_connections", "server" },
+        { "pf_prefetch", "folder" }, { "pf_screen_off", "eye" },
+        { "pf_titledb", "shelf" }, { "pf_title_sources", "list" }, { "pf_nlib_api", "globe" },
+        { "pf_popular_online", "bolt" }, { "pf_atlas_pictures", "globe" }, { "pf_atlas_data", "calendar" }, { "pf_not_interested", "eye" },
+        { "pf_log_open", "file" }, { "pf_log_level", "activity" }, { "pf_log_max_kb", "save" }, { "pf_log_keep_files", "folder" },
+        { "pf_logs_keep", "folder" }, { "pf_logs_keep_days", "calendar" }, { "pf_logs_keep_mb", "save" } });
+    this->list.apply(lines);
 }
 
 PreferencesTab::~PreferencesTab()
@@ -634,20 +548,12 @@ void PreferencesTab::show_share()
 void PreferencesTab::refresh()
 {
     const auto& cfg = config::get();
-    language->setDetailText(ui::language_name(true));
-    theme->setDetailText(ui::theme_name(true));
-    palette->setDetailText(ui::palette_name());
-    text_size->setDetailText(ui::text_size_name(true));
-    effects->setDetailText(aurore::getStr("playshelf/prefs/effects_values/" + std::string(config::EFFECTS[index_of(config::EFFECTS, cfg.look.effects)])));
+    look.refresh();
     start_tab->setDetailText(tab_name(config::START_TABS[index_of(config::START_TABS, cfg.start_tab)]));
-    intro->setOn(cfg.intro, false);
-    festive->setOn(cfg.festive, false);
-    support_reminder->setOn(cfg.support_reminder, false);
     notices_others->setOn(cfg.notices_others, false);
     link_publish->setOn(cfg.link_publish, false);
     this->show_agent();
     this->show_link_conf();
-    look_shared->setOn(cfg.look_shared, false);
     keep_awake->setOn(cfg.keep_awake, false);
     saves_before_update->setOn(cfg.saves_before_update, false);
     share_files->setOn(cfg.share_files, false);
@@ -656,14 +562,12 @@ void PreferencesTab::refresh()
     connections->setDetailText(std::to_string(cfg.connections));
     prefetch->setDetailText(prefetch_text(cfg.prefetch));
     screen_off->setDetailText(screen_off_text(cfg.screen_off_minutes));
-    log_level->setDetailText(log_level_text(log_settings_flow::level()));
-    log_max_kb->setDetailText(log_kb_text(cfg.log_max_kb));
-    log_keep_files->setDetailText(log_files_text(cfg.log_keep_files));
+    log_level->setDetailText(log_prefs_flow::level_label(log_prefs_flow::level_index()));
+    log_max_kb->setDetailText(log_prefs_flow::size_text(cfg.log_max_kb));
+    log_keep_files->setDetailText(std::to_string(cfg.log_keep_files));
     logs_keep->setDetailText(logs_keep_text(cfg.logs_keep));
     logs_keep_days->setDetailText(logs_days_text(cfg.logs_keep_days));
     logs_keep_mb->setDetailText(logs_mb_text(cfg.logs_keep_mb));
-    update_daily->setOn(cfg.update_daily, false);
-    sphaira_entry->setOn(cfg.sphaira_entry, false);
     nlib_api->setOn(cfg.nlib_api, false);
     popular_online->setOn(cfg.popular_online, false);
     atlas_pictures->setOn(cfg.atlas_pictures, false);
@@ -671,7 +575,6 @@ void PreferencesTab::refresh()
     not_interested->setDetailText(!put_away      ? "playshelf/not_interested/none"_i18n
                                   : put_away == 1 ? "playshelf/installed/count_one"_i18n
                                                   : aurore::getStr("playshelf/installed/count", put_away));
-    update_via->setDetailText(update_flow::method_text());
     this->show_titledb();
     this->show_atlas();
     this->list.sync();

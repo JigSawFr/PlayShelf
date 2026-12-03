@@ -22,8 +22,7 @@
     },
     "common": {
         "unavailable": "Nicht verfügbar",
-        "no_limit": "Kein Limit",
-        "line": "{}: {}"
+        "no_limit": "Kein Limit"
     },
     "init_error": {
         "title": "PlayShelf",
@@ -280,16 +279,9 @@
         "featured": "Zu ergänzen"
     },
     "tiles": {
-        "upload": "Bericht senden…",
-        "text_size": "Textgröße",
         "start_tab": "Start-Tab"
     },
     "tools": {
-        "section_diag": "Diagnose",
-        "export": "Diagnosebericht exportieren",
-        "export_note": "Gespeichert in {}. Hänge ihn an einen Fehlerbericht an. Er enthält nie die Seriennummer.",
-        "section_start": "Erste Schritte",
-        "section_update": "Updates",
         "logs_keep": "Aufbewahrte Berichte",
         "logs_keep_all": "Alle",
         "logs_keep_n": "Die {} neuesten",
@@ -298,47 +290,25 @@
         "logs_days_n": "{} Tagen",
         "logs_keep_mb": "Speicherplatz für Berichte",
         "logs_note": "Gilt für die Diagnoseberichte, die Absturzdateien, die Sitzungsprotokolle und die Links der online gesendeten Berichte in {}, jeweils für sich, beim Start und wenn sich eine Grenze ändert. Der neueste bleibt immer erhalten.",
-        "language": "Sprache",
-        "theme": "Design",
         "start_tab": "Start-Tab",
-        "section_about": "Info",
-        "version": "Version",
         "mode": "Startmodus",
         "mode_app": "Anwendung (voller Speicher)",
         "mode_applet": "Applet (aus dem Album gestartet)",
         "data": "Datenordner",
-        "license": "Lizenz",
-        "source": "Quellcode",
-        "update": "Nach Updates suchen",
-        "update_daily": "Täglich nach Updates suchen",
-        "sphaira_entry": "Eintrag im GitHub-Menü von sphaira",
-        "update_last": "Zuletzt geprüft: {}",
-        "flag_read_only": "schreibgeschützt",
-        "flag_dev": "Entwickler",
-        "upload_note": "Sendet einen Bericht in einen geheimen Gist Ihres GitHub-Kontos (bei Bedarf zuerst anmelden) und zeigt seinen Link mit einem QR-Code: Geben Sie ihn an die Person weiter, die Ihnen hilft, oder eröffnen Sie damit einen Fehlerbericht."
+        "section_system": "System"
     },
     "about": {
         "changelog_full": "Alle Änderungen",
-        "credits_open": "Mitwirkende und Lizenz",
-        "credit_author": "Entwickler",
-        "credit_ui": "Oberfläche",
-        "credit_family": "Teil von",
         "section_support": "PlayShelf unterstützen",
         "support_note": "PlayShelf ist kostenlos, quelloffen und werbefrei. Wenn es Ihnen nützt, können Sie die Entwicklung unterstützen: Scannen Sie einen Code mit Ihrem Smartphone (auswählen zum Vergrößern).",
         "whats_new_close": "Weiter",
-        "changelog_hint": "Änderungen",
         "credit_base": "Basiert auf",
         "version_newer": "{} ({} verfügbar)",
         "boreale": "Boréale-Homebrews"
     },
     "prefs": {
-        "section_app": "App",
-        "intro": "Intro 2 Sekunden lang zeigen",
-        "support_reminder": "Einmal im Monat daran erinnern, PlayShelf zu unterstützen",
         "notices_others": "Benachrichtigungen der anderen Boréale-Homebrews",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
-        "look_shared": "Gleiches Aussehen wie die anderen Boréale-Homebrews",
-        "effects": "Visuelle Effekte",
         "effects_values": {
             "full": "Immer vollständig",
             "auto": "Automatisch: vollständig am Fernseher",
@@ -350,36 +320,16 @@
         "title": "Update verfügbar"
     },
     "dev": {
-        "section": "Entwickler",
-        "mode": "Entwicklermodus",
-        "read_only": "Schreibschutzmodus",
-        "report": "Diagnosebericht anzeigen",
         "report_title": "Diagnosebericht",
-        "clear_cache": "Cache leeren",
-        "clear_logs": "Protokolldateien löschen",
-        "frame_stats": "Bildstatistik",
-        "frame_stats_note": "Eine Zeile pro Sekunde, solange PlayShelf offen ist, in logs/frame_stats.txt: der Modus (TV oder Handheld) und die Bildgröße, der angezeigte Bildschirm, die Bilder pro Sekunde, die Rechenzeit der Oberfläche pro Bild (Mittel und Maximum, in ms), der Abstand zwischen zwei Bildern (Mittel und Maximum) und wie viele Bilder zu spät kamen (über 20 ms). Um Bildschirme oder den Hintergrundschein an und aus zu vergleichen: jeden Bildschirm 30 s ohne Eingabe stehen lassen, im TV-Modus, dann im Handheld-Modus. Die Datei beginnt bei jedem Einschalten neu.",
-        "frame_stats_on": "Eine Zeile pro Sekunde in {}",
-        "frame_stats_wait": "Erste Zeile in einer Sekunde…",
-        "mode_off_body": "Entwicklermodus ausschalten? Seine Werkzeuge verschwinden vom Ende von Info › Hilfe & Diagnose und die Spielzeit-Aufzeichnung endet. Sieben Drücke auf Y bei Info › Version holen sie zurück.",
-        "mode_off_confirm": "Ausschalten",
-        "read_only_off_body": "Schreibschutz verlassen? PlayShelf kann die Konsole dann wieder ändern (installieren, entfernen).",
-        "read_only_off_confirm": "Änderungen erlauben",
-        "already_on": "Der Entwicklermodus ist bereits aktiv.",
-        "enabled": "Entwicklermodus aktiv: siehe Ende des Tabs Info › Hilfe & Diagnose.",
-        "presses_left": "Noch {} Mal drücken, um den Entwicklermodus zu aktivieren.",
-        "presses_left_one": "Noch 1 Mal drücken, um den Entwicklermodus zu aktivieren.",
-        "glow": "Hintergrundschein"
+        "enabled": "Entwicklermodus aktiv: siehe Info › Entwickler.",
+        "cpu_boost": "CPU-Boost beim Installieren",
+        "section_install": "Installation"
     },
     "dev_build": {
         "open": "Anderen Build installieren",
         "install": "Installieren",
         "sign_in": "Bei GitHub anmelden für die Builds von main und Pull Requests",
         "open_github": "Auf GitHub ansehen"
-    },
-    "github": {
-        "not_signed_in": "Nicht angemeldet",
-        "signed_in_short": "Angemeldet"
     },
     "quick": {
         "hint": "Sprache & Design"
@@ -917,7 +867,6 @@
         "with_update": ", with the installed update merged in"
     },
     "logs": {
-        "level": "Protokollstufe",
         "level_values": {
             "error": "Fehler",
             "warn": "Warnung",
@@ -931,20 +880,6 @@
             "info": "Was passiert, laufend (Standard)",
             "debug": "Schritte mit Dauer und Codes",
             "verbose": "Jeder Austausch und jeder Wert"
-        },
-        "max_kb": "Größe einer Protokolldatei",
-        "size_kb": "{} KB",
-        "size_mb": "{} MB",
-        "keep_files": "Ältere Teile behalten",
-        "files_n": "{}"
-    },
-    "journal": {
-        "title": "Protokoll",
-        "open": "Protokoll öffnen",
-        "level": "Stufe",
-        "module": "Modul",
-        "all_modules": "Alle Module",
-        "empty": "Auf dieser Stufe steht nichts im Protokoll.",
-        "count": "{} Zeilen"
+        }
     }
 }

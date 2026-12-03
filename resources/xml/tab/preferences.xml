@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- Preferences: only what sets PlayShelf itself up — the app (language,
-     theme, text size and start tab as tiles first, the palette, the effects,
-     the intro), how downloads run (awake, connections, fetched ahead, the
-     screen) and whether homebrew files are shared with the network,
-     the monthly "Support PlayShelf" reminder, how it updates, the title
-     database (the names and icons every tab falls back on) and the logs (the
-     journal's level and rotation, what is kept of the reports, the journal screen). Every setting is
-     here; Help & diagnostics is in About. -->
+<!-- Preferences: only what sets PlayShelf itself up — the app (boreale-kit's
+     lines: language, theme, palette, text size, effects and shared look as
+     tiles and lines, then PlayShelf's start tab, then the intro, decor and
+     support switches), the other homebrews' notices and the agent, how
+     downloads run (awake, connections, fetched ahead, the screen) and whether
+     homebrew files are shared with the network, the title database (the
+     names and icons every tab falls back on) and the logs (the journal's
+     level and rotation, what is kept of the reports, the journal screen).
+     Every setting is here; the updates and Help & diagnostics are in About. -->
 
 <aurore:Box
     width="auto"
@@ -28,17 +29,12 @@
             paddingTop="@style/aurore/tab_frame/content_padding_top_bottom"
             paddingBottom="@style/aurore/tab_frame/content_padding_top_bottom">
 
-            <aurore:Header title="@i18n/playshelf/prefs/section_app" marginBottom="8"/>
-            <aurore:DetailCell id="pf_language" title="@i18n/playshelf/tools/language"/>
-            <aurore:DetailCell id="pf_theme" title="@i18n/playshelf/tools/theme"/>
-            <aurore:DetailCell id="pf_text_size" title="@i18n/playshelf/tiles/text_size"/>
+            <!-- The "App" lines (language, theme, palette, text size, effects, shared look) and the
+                 intro, decor and support switches are boreale-kit's (view/prefs_rows), added by PreferencesTab
+                 into these boxes; the start tab, PlayShelf's own, sits between them. -->
+            <aurore:Box id="pf_look_box" width="auto" height="auto" axis="column" alignItems="stretch"/>
             <aurore:DetailCell id="pf_start_tab" title="@i18n/playshelf/tiles/start_tab"/>
-            <aurore:DetailCell id="pf_palette" title="@i18n/cadran/tools/palette"/>
-            <aurore:DetailCell id="pf_effects" title="@i18n/playshelf/prefs/effects"/>
-            <aurore:BooleanCell id="pf_look_shared"/>
-            <aurore:BooleanCell id="pf_intro"/>
-            <aurore:BooleanCell id="pf_festive"/>
-            <aurore:BooleanCell id="pf_support_reminder"/>
+            <aurore:Box id="pf_reminders_box" width="auto" height="auto" axis="column" alignItems="stretch"/>
             <aurore:BooleanCell id="pf_notices_others"/>
             <aurore:BooleanCell id="pf_link_publish"/>
             <aurore:DetailCell id="pf_agent" title="@i18n/kit/agent/title" opens="true"/>
@@ -51,10 +47,6 @@
             <aurore:DetailCell id="pf_connections" title="@i18n/playshelf/downloads/connections"/>
             <aurore:DetailCell id="pf_prefetch" title="@i18n/playshelf/downloads/prefetch"/>
             <aurore:DetailCell id="pf_screen_off" title="@i18n/playshelf/downloads/screen_off"/>
-            <aurore:Header title="@i18n/playshelf/tools/section_update" marginTop="24" marginBottom="8"/>
-            <aurore:BooleanCell id="pf_update_daily"/>
-            <aurore:DetailCell id="pf_update_via" title="@i18n/kit/tools/update_via"/>
-            <aurore:BooleanCell id="pf_sphaira_entry"/>
             <aurore:Header title="@i18n/playshelf/titledb/section" marginTop="24" marginBottom="8"/>
             <aurore:DetailCell id="pf_titledb" title="@i18n/playshelf/titledb/row"/>
             <aurore:DetailCell id="pf_title_sources" title="@i18n/playshelf/titledb/sources"/>
@@ -64,13 +56,13 @@
             <aurore:DetailCell id="pf_atlas_data" title="@i18n/playshelf/titledb/atlas_status"/>
             <aurore:DetailCell id="pf_not_interested" title="@i18n/playshelf/not_interested/row"/>
             <aurore:Header title="@i18n/playshelf/prefs/section_logs" marginTop="24" marginBottom="8"/>
-            <aurore:DetailCell id="pf_log_level" title="@i18n/playshelf/logs/level"/>
-            <aurore:DetailCell id="pf_log_max_kb" title="@i18n/playshelf/logs/max_kb"/>
-            <aurore:DetailCell id="pf_log_keep_files" title="@i18n/playshelf/logs/keep_files"/>
+            <aurore:DetailCell id="pf_log_open" title="@i18n/kit/log/open" opens="true"/>
+            <aurore:DetailCell id="pf_log_level" title="@i18n/kit/log/recorded"/>
+            <aurore:DetailCell id="pf_log_max_kb" title="@i18n/kit/log/max_kb"/>
+            <aurore:DetailCell id="pf_log_keep_files" title="@i18n/kit/log/keep_files"/>
             <aurore:DetailCell id="pf_logs_keep" title="@i18n/playshelf/tools/logs_keep"/>
             <aurore:DetailCell id="pf_logs_keep_days" title="@i18n/playshelf/tools/logs_keep_days"/>
             <aurore:DetailCell id="pf_logs_keep_mb" title="@i18n/playshelf/tools/logs_keep_mb"/>
-            <aurore:DetailCell id="pf_journal" title="@i18n/playshelf/journal/open" opens="true"/>
             <aurore:Label id="pf_logs_note" text="" fontSize="20" marginTop="10" marginBottom="6" textColor="@theme/cadran/text3"/>
 
         </aurore:Box>

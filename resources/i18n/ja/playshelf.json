@@ -22,8 +22,7 @@
     },
     "common": {
         "unavailable": "取得できません",
-        "no_limit": "制限なし",
-        "line": "{}：{}"
+        "no_limit": "制限なし"
     },
     "init_error": {
         "title": "PlayShelf",
@@ -280,16 +279,9 @@
         "featured": "足りないもの"
     },
     "tiles": {
-        "upload": "レポートを送信…",
-        "text_size": "文字の大きさ",
         "start_tab": "起動時のタブ"
     },
     "tools": {
-        "section_diag": "診断",
-        "export": "診断レポートをエクスポート",
-        "export_note": "{} に保存しました。不具合報告に添付してください。シリアル番号は含まれません。",
-        "section_start": "はじめに",
-        "section_update": "アップデート",
         "logs_keep": "保持するレポート",
         "logs_keep_all": "すべて",
         "logs_keep_n": "最新{}件",
@@ -298,47 +290,25 @@
         "logs_days_n": "{}日",
         "logs_keep_mb": "レポートの容量",
         "logs_note": "{} の診断レポート、クラッシュファイル、セッションログ、オンラインで送信したレポートのリンクに、それぞれ別々に、起動時と制限を変更したときに適用されます。最新のものは常に残ります。",
-        "language": "言語",
-        "theme": "テーマ",
         "start_tab": "起動時のタブ",
-        "section_about": "情報",
-        "version": "バージョン",
         "mode": "起動モード",
         "mode_app": "アプリケーション（フルメモリー）",
         "mode_applet": "アプレット（アルバムから起動）",
         "data": "データフォルダー",
-        "license": "ライセンス",
-        "source": "ソースコード",
-        "update": "アップデートを確認",
-        "update_daily": "毎日アップデートを確認",
-        "sphaira_entry": "sphairaのGitHubメニューに登録",
-        "update_last": "最終確認：{}",
-        "flag_read_only": "閲覧のみ",
-        "flag_dev": "開発者",
-        "upload_note": "レポートを GitHub アカウントのシークレット gist に送信し（必要ならまずサインイン）、リンクを QR コードで表示します。サポートしてくれる人に渡すか、バグ報告に使ってください。"
+        "section_system": "システム"
     },
     "about": {
         "changelog_full": "すべての変更点",
-        "credits_open": "クレジットとライセンス",
-        "credit_author": "開発者",
-        "credit_ui": "インターフェース",
-        "credit_family": "所属",
         "section_support": "PlayShelfを応援する",
         "support_note": "PlayShelfは無料・オープンソースで、広告はありません。お役に立っていれば、開発を応援できます：スマートフォンでコードを読み取ってください（選ぶと拡大します）。",
         "whats_new_close": "続ける",
-        "changelog_hint": "変更点",
         "credit_base": "ベース",
         "version_newer": "{}（{} が利用可能）",
         "boreale": "Boréale のHomebrew"
     },
     "prefs": {
-        "section_app": "アプリ",
-        "intro": "イントロを2秒間表示する",
-        "support_reminder": "月に一度、PlayShelfの応援についてお知らせする",
         "notices_others": "ほかの Boréale homebrew の通知",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
-        "look_shared": "ほかの Boréale のHomebrewと同じ見た目",
-        "effects": "視覚効果",
         "effects_values": {
             "full": "常にすべて",
             "auto": "自動：テレビではすべて",
@@ -350,36 +320,16 @@
         "title": "アップデートがあります"
     },
     "dev": {
-        "section": "開発者",
-        "mode": "開発者モード",
-        "read_only": "閲覧のみモード",
-        "report": "診断レポートを表示",
         "report_title": "診断レポート",
-        "clear_cache": "キャッシュを消去",
-        "clear_logs": "ログファイルを削除",
-        "frame_stats": "フレーム統計",
-        "frame_stats_note": "PlayShelf を開いている間、1秒ごとに1行を logs/frame_stats.txt に記録します：モード（TV または携帯）と画面サイズ、表示中の画面、1秒あたりのフレーム数、フレームごとの UI 計算時間（平均と最大、ms）、フレーム間隔（平均と最大）、遅れたフレームの数（20 ms 超）。画面どうしや、背景のグローのオンとオフを比べるには：各画面を何も触らず30秒表示し、TVモード、次に携帯モードで行います。オンにするたびにファイルは最初から書き直されます。",
-        "frame_stats_on": "1秒ごとに1行：{}",
-        "frame_stats_wait": "1秒後に最初の行…",
-        "mode_off_body": "開発者モードをOFFにしますか？「情報 › ヘルプと診断」の最後から開発者向けの項目が消え、プレイ時間の記録も止まります。「情報」の「バージョン」でYを7回押すと元に戻ります。",
-        "mode_off_confirm": "OFFにする",
-        "read_only_off_body": "読み取り専用モードを終了しますか？PlayShelf が再び本体を変更できるようになります（インストール、削除）。",
-        "read_only_off_confirm": "変更を許可",
-        "already_on": "開発者モードはすでにONです。",
-        "enabled": "開発者モードをONにしました。「情報 › ヘルプと診断」の最後を見てください。",
-        "presses_left": "あと{}回押すと開発者モードになります。",
-        "presses_left_one": "あと1回押すと開発者モードになります。",
-        "glow": "背景のグロー"
+        "enabled": "開発者モードをONにしました。「情報 › 開発者」を見てください。",
+        "cpu_boost": "インストール中にCPUをブースト",
+        "section_install": "インストール"
     },
     "dev_build": {
         "open": "別のビルドをインストール",
         "install": "インストール",
         "sign_in": "main とプルリクエストのビルドを使うには GitHub にログイン",
         "open_github": "GitHub で見る"
-    },
-    "github": {
-        "not_signed_in": "未ログイン",
-        "signed_in_short": "ログイン済み"
     },
     "quick": {
         "hint": "言語とテーマ"
@@ -917,7 +867,6 @@
         "with_update": ", with the installed update merged in"
     },
     "logs": {
-        "level": "ログのレベル",
         "level_values": {
             "error": "エラー",
             "warn": "警告",
@@ -931,20 +880,6 @@
             "info": "起きていることをリアルタイムで（既定）",
             "debug": "手順と所要時間、コード",
             "verbose": "すべてのやり取りと値"
-        },
-        "max_kb": "ログファイルのサイズ",
-        "size_kb": "{} KB",
-        "size_mb": "{} MB",
-        "keep_files": "保持する過去の分割ファイル",
-        "files_n": "{}"
-    },
-    "journal": {
-        "title": "ログ",
-        "open": "ログを開く",
-        "level": "レベル",
-        "module": "モジュール",
-        "all_modules": "すべてのモジュール",
-        "empty": "このレベルのログはありません。",
-        "count": "{} 行"
+        }
     }
 }

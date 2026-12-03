@@ -1,15 +1,17 @@
-// AboutTab — the installed PlayShelf and help with it: version (Ⓐ opens its
-// release notes, SysNotesActivity; seven presses of a hidden Ⓨ on it turn the
-// developer tools on, at the end of Help & diagnostics), launch mode and data
-// folder; its updates (check now, every day, and how); a line to Help & diagnostics (HelpTab, on a screen of its own); the credits; how to
-// support it (the funding links as QR codes, to scan with a phone); "Made in
-// France".
+// AboutTab — the installed PlayShelf and help with it, in boreale-kit's order:
+// its card (the mark, the name, the version; Ⓐ opens every version's release
+// notes, seven presses of Ⓨ turn the developer tools on), the updates (check
+// now, every day, and how), Help (Help & diagnostics, HelpTab; Developer,
+// DevTab, once on), the Boréale family, the credits, how to support it (the
+// funding links as QR codes, to scan with a phone) and "Made in France".
 // Copyright (C) 2026 JigSawFr, (C) 2026 Taylor.  GPLv3-or-later (see LICENSE).
 #pragma once
 
 #include <aurore/cadran/ui/cadran_list.hpp>
 
 #include "tab/tab_base.hpp"
+#include "view/about_rows.hpp"
+#include "view/updates_rows.hpp"
 
 class AboutTab : public TabBase
 {
@@ -22,17 +24,8 @@ class AboutTab : public TabBase
 
   private:
     cadran::List list;
-    aurore::Label* version_line = nullptr;   // the top's version and commit
-    int        version_presses    = 0;
-    aurore::Time last_version_press = 0;
-
-    void count_version_press();
-
-    AURORE_BIND(aurore::DetailCell,  version,          "ab_version");
-    AURORE_BIND(aurore::DetailCell,  update_cell,      "ab_update");
-    AURORE_BIND(aurore::DetailCell,  help,             "ab_help");
-    AURORE_BIND(aurore::DetailCell,  boreale,          "ab_boreale");
-    AURORE_BIND(aurore::DetailCell,  credits,          "ab_credits");
-    AURORE_BIND(aurore::Label,       support_note,     "ab_support_note");
-    AURORE_BIND(aurore::Box,         funding,          "ab_funding");
+    AURORE_BIND(aurore::Box, column, "ab_column");
+    about_rows::Rows    about;     // boreale-kit's card, Help, credits and Support
+    updates_rows::Rows  updates;   // boreale-kit's Updates lines
+    aurore::DetailCell* boreale = nullptr;
 };

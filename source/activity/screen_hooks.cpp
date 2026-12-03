@@ -11,7 +11,7 @@
 
 #include "action/caches_flow.hpp"
 #include "action/frame_stats_flow.hpp"
-#include "action/logs_flow.hpp"
+#include "action/log_prefs_flow.hpp"
 #include "bl_cache.h"
 #include "action/shared_look.hpp"
 #include "action/upload_flow.hpp"
@@ -20,7 +20,7 @@
 #include "activity/tabs.hpp"
 #include "app.hpp"
 #include "core/sim_env.h"
-#include "tab/help_tab.hpp"
+#include "tab/dev_tab.hpp"
 #include "tab/tab_base.hpp"
 #include "action/updates_for_all.hpp"
 #include "ui/app_hooks.hpp"
@@ -177,9 +177,9 @@ void install_screen_hooks()
     // What the kit's own flows ask (ui/app_hooks.hpp).
     ui::app_hooks::Hooks& a = ui::app_hooks::get();
     // The hook is boreale-kit's name for "the screen of the developer switches".
-    a.make_dev_tab = []() -> aurore::View* { return new HelpTab(); };
+    a.make_dev_tab = []() -> aurore::View* { return new DevTab(); };
     a.mode_changed = []() {
-        logs_flow::apply();   // Debug and Verbose are developer levels
+        log_prefs_flow::apply();   // Debug and Verbose are developer levels
         caches_flow::apply();
         frame_stats_flow::apply();
     };

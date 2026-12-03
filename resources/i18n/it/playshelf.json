@@ -22,8 +22,7 @@
     },
     "common": {
         "unavailable": "Non disponibile",
-        "no_limit": "Nessun limite",
-        "line": "{}: {}"
+        "no_limit": "Nessun limite"
     },
     "init_error": {
         "title": "PlayShelf",
@@ -280,16 +279,9 @@
         "featured": "Da completare"
     },
     "tiles": {
-        "upload": "Invia un rapporto…",
-        "text_size": "Testo",
         "start_tab": "All'avvio"
     },
     "tools": {
-        "section_diag": "Diagnostica",
-        "export": "Esporta un rapporto di diagnostica",
-        "export_note": "Salvato in {}. Allegalo a una segnalazione di bug. Non contiene mai il numero di serie.",
-        "section_start": "Per iniziare",
-        "section_update": "Aggiornamenti",
         "logs_keep": "Rapporti da conservare",
         "logs_keep_all": "Tutti",
         "logs_keep_n": "I {} più recenti",
@@ -298,47 +290,25 @@
         "logs_days_n": "{} giorni",
         "logs_keep_mb": "Spazio per i rapporti",
         "logs_note": "Si applica ai rapporti di diagnostica, ai file di arresto anomalo, ai log di sessione e ai link dei rapporti inviati online in {}, ciascuno per conto proprio, all'avvio e quando cambia un limite. Il più recente resta sempre.",
-        "language": "Lingua",
-        "theme": "Tema",
         "start_tab": "Scheda iniziale",
-        "section_about": "Informazioni",
-        "version": "Versione",
         "mode": "Modalità di avvio",
         "mode_app": "Applicazione (memoria completa)",
         "mode_applet": "Applet (avviato dall'album)",
         "data": "Cartella dei dati",
-        "license": "Licenza",
-        "source": "Codice sorgente",
-        "update": "Cerca aggiornamenti",
-        "update_daily": "Cerca aggiornamenti ogni giorno",
-        "sphaira_entry": "Voce nel menu GitHub di sphaira",
-        "update_last": "Ultima ricerca: {}",
-        "flag_read_only": "sola lettura",
-        "flag_dev": "sviluppatore",
-        "upload_note": "Invia un rapporto in un gist segreto del tuo account GitHub (accedi prima, se serve) e ne mostra il link con un codice QR: dallo a chi ti aiuta, o apri una segnalazione di bug con esso."
+        "section_system": "Sistema"
     },
     "about": {
         "changelog_full": "Elenco completo delle modifiche",
-        "credits_open": "Crediti e licenza",
-        "credit_author": "Sviluppatore",
-        "credit_ui": "Interfaccia",
-        "credit_family": "Parte di",
         "section_support": "Sostieni PlayShelf",
         "support_note": "PlayShelf è gratuito, open source e senza pubblicità. Se ti è utile, puoi sostenerne lo sviluppo: inquadra un codice con il telefono (selezionalo per ingrandirlo).",
         "whats_new_close": "Continua",
-        "changelog_hint": "Novità",
         "credit_base": "Basato su",
         "version_newer": "{} ({} disponibile)",
         "boreale": "Homebrew Boréale"
     },
     "prefs": {
-        "section_app": "Applicazione",
-        "intro": "Mostra l'intro per 2 secondi",
-        "support_reminder": "Ricordami una volta al mese di sostenere PlayShelf",
         "notices_others": "Le notifiche degli altri homebrew Boréale",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
-        "look_shared": "Stesso aspetto degli altri homebrew Boréale",
-        "effects": "Effetti visivi",
         "effects_values": {
             "full": "Sempre completi",
             "auto": "Automatico: completi sulla TV",
@@ -350,36 +320,16 @@
         "title": "Aggiornamento disponibile"
     },
     "dev": {
-        "section": "Sviluppatore",
-        "mode": "Modalità sviluppatore",
-        "read_only": "Modalità sola lettura",
-        "report": "Mostra il rapporto di diagnostica",
         "report_title": "Rapporto di diagnostica",
-        "clear_cache": "Svuota la cache",
-        "clear_logs": "Elimina i file di log",
-        "frame_stats": "Statistiche dei fotogrammi",
-        "frame_stats_note": "Una riga al secondo finché PlayShelf è aperto, in logs/frame_stats.txt: la modalità (TV o portatile) e la dimensione dell'immagine, la schermata mostrata, i fotogrammi al secondo, il tempo di calcolo dell'interfaccia per fotogramma (media e massimo, in ms), l'intervallo tra due fotogrammi (media e massimo) e quanti fotogrammi sono arrivati in ritardo (oltre 20 ms). Per confrontare le schermate, o l'alone di sfondo attivo e disattivato: lascia ogni schermata visibile 30 s senza toccare nulla, in modalità TV e poi portatile. Il file ricomincia da zero a ogni attivazione.",
-        "frame_stats_on": "Una riga al secondo in {}",
-        "frame_stats_wait": "Prima riga tra un secondo…",
-        "mode_off_body": "Disattivare la modalità sviluppatore? I suoi strumenti spariscono dalla fine di Informazioni › Aiuto e diagnostica e la registrazione del tempo di gioco si ferma. Sette pressioni di Y su Informazioni › Versione li riportano.",
-        "mode_off_confirm": "Disattiva",
-        "read_only_off_body": "Uscire dalla modalità di sola lettura? PlayShelf potrà di nuovo modificare la console (installare, rimuovere).",
-        "read_only_off_confirm": "Consenti le modifiche",
-        "already_on": "La modalità sviluppatore è già attiva.",
-        "enabled": "Modalità sviluppatore attiva: vedi la fine della scheda Informazioni › Aiuto e diagnostica.",
-        "presses_left": "Premi ancora {} volte per attivare la modalità sviluppatore.",
-        "presses_left_one": "Premi ancora una volta per attivare la modalità sviluppatore.",
-        "glow": "Alone di sfondo"
+        "enabled": "Modalità sviluppatore attiva: vedi Informazioni › Sviluppatore.",
+        "cpu_boost": "Boost della CPU durante l'installazione",
+        "section_install": "Installazione"
     },
     "dev_build": {
         "open": "Installa un'altra build",
         "install": "Installa",
         "sign_in": "Accedi a GitHub per le build di main e delle pull request",
         "open_github": "Vedi su GitHub"
-    },
-    "github": {
-        "not_signed_in": "Non connesso",
-        "signed_in_short": "Connesso"
     },
     "quick": {
         "hint": "Lingua e tema"
@@ -917,7 +867,6 @@
         "with_update": ", with the installed update merged in"
     },
     "logs": {
-        "level": "Livello del registro",
         "level_values": {
             "error": "Errore",
             "warn": "Avviso",
@@ -931,20 +880,6 @@
             "info": "Cosa succede, in tempo reale (predefinito)",
             "debug": "I passaggi, con durate e codici",
             "verbose": "Ogni scambio e ogni valore"
-        },
-        "max_kb": "Dimensione di un file del registro",
-        "size_kb": "{} KB",
-        "size_mb": "{} MB",
-        "keep_files": "Parti precedenti conservate",
-        "files_n": "{}"
-    },
-    "journal": {
-        "title": "Registro",
-        "open": "Apri il registro",
-        "level": "Livello",
-        "module": "Modulo",
-        "all_modules": "Tutti i moduli",
-        "empty": "Niente nel registro a questo livello.",
-        "count": "{} righe"
+        }
     }
 }
