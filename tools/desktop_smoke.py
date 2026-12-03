@@ -265,6 +265,17 @@ def log_lines():
     return open(os.path.join(OUT, "app.log"), errors="replace").read().splitlines()
 
 
+def intro_ms():
+    """The intro's length the app logged ("start-up: intro, N ms at least", from
+    LoadingActivity::INTRO_US), in ms, or None when it logged none. The checks
+    read it here, so the duration lives in one place."""
+    for l in log_lines():
+        m = re.search(r"start-up: intro, (\d+) ms at least", l)
+        if m:
+            return int(m.group(1))
+    return None
+
+
 def focused():
     """The words of the line that has the focus now (PLAYSHELF_SIM_FOCUS_LOG:
     Aurore's cadran/ui/focus_log.cpp), or None."""
@@ -370,7 +381,8 @@ for _ in range(60):
 else:
     fail("no first screen after the loading screen in 30 s")
 time.sleep(2)
-if not logged("start-up: intro, 800 ms at least"):
+intro = intro_ms()
+if intro is None:
     fail("no intro at start-up")
 
 if LOADING:
@@ -460,7 +472,7 @@ if ATLAS:
 
 ready = [l for l in log_lines() if "start-up: first screen ready after" in l]
 m = re.search(r"after (\d+) ms", ready[0]) if ready else None
-if not m or int(m.group(1)) < 800:
+if not m or int(m.group(1)) < intro:
     fail("the first screen came before the end of the intro: " + (ready[0].strip() if ready else "no line"))
 
 # The demo's pictures come one after the other (action/library_icons.cpp),
