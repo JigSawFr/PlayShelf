@@ -15,15 +15,9 @@ updates:
       prefix: ci
       include: scope
     groups:
-      # `init` and `analyze` are two steps of one action and must run the same release:
-      # ungrouped, Dependabot opens two PRs that each fail CodeQL on their own.
-      codeql:
-        patterns:
-          - github/codeql-action*
-      # upload-artifact and download-artifact share a storage format across majors.
-      artifacts:
-        patterns:
-          - actions/*-artifact
+      # All the actions move in one pull request a week, not one each.
+      actions:
+        patterns: [ "*" ]
 
   # Every submodule in .gitmodules (library/aurore, boreale-link, boreale-site, boreale-kit, lantern-sdk)
   # follows the `main` branch of its repository. Daily: a merge there reaches this
