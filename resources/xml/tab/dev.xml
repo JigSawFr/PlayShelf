@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- About › Developer (shown once enabled by seven presses on About's
+     header): how PlayShelf was launched and where it keeps its files, the
+     modes, the reports and logs, the measures and the build installer
+     (boreale-kit's lines), then what only PlayShelf has: the CPU boost,
+     installing from a URL and compressing an installed game. Everything is
+     built by DevTab into one column (cadran::List dresses a column's own
+     lines). -->
+
+<aurore:Box
+    width="auto"
+    height="auto">
+
+    <ScrollView
+        width="auto"
+        height="auto"
+        grow="1.0">
+
+        <aurore:Box
+            id="dv_column"
+            width="auto"
+            height="auto"
+            axis="column"
+            alignItems="stretch"
+            paddingLeft="@style/aurore/tab_frame/content_padding_sides"
+            paddingRight="@style/aurore/tab_frame/content_padding_sides"
+            paddingTop="@style/aurore/tab_frame/content_padding_top_bottom"
+            paddingBottom="@style/aurore/tab_frame/content_padding_top_bottom"/>
+
+    </ScrollView>
+
+</aurore:Box>

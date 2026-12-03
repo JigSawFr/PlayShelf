@@ -392,6 +392,27 @@ for path in glob.glob(f"{xml_dir}/**/*.xml", recursive=True):
         pass   # reported above
     xml_ids[path[len(xml_dir) + 1:]] = (ids, tags)
 
+# The kit's own layouts (library/boreale-kit/resources/xml, merged into the app's resources at build; the app's win).
+kit_xml_dir = f"{ROOT}/library/boreale-kit/resources/xml"
+for path in glob.glob(f"{kit_xml_dir}/**/*.xml", recursive=True):
+    res = path[len(kit_xml_dir) + 1:]
+    if res in xml_ids:
+        continue
+    ids, tags = set(), set()
+
+    def kit_start(name, attrs, ids=ids, tags=tags):
+        tags.add(name)
+        if "id" in attrs:
+            ids.add(attrs["id"])
+
+    parser = xml.parsers.expat.ParserCreate()
+    parser.StartElementHandler = kit_start
+    try:
+        parser.Parse(open(path, "rb").read(), True)
+    except xml.parsers.expat.ExpatError:
+        pass
+    xml_ids[res] = (ids, tags)
+
 
 def ids_of(res, seen):
     """The ids of `res`, with those of the custom views it holds."""

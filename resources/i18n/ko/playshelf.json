@@ -22,8 +22,7 @@
     },
     "common": {
         "unavailable": "사용 불가",
-        "no_limit": "제한 없음",
-        "line": "{}: {}"
+        "no_limit": "제한 없음"
     },
     "init_error": {
         "title": "PlayShelf",
@@ -280,16 +279,9 @@
         "featured": "보완할 게임"
     },
     "tiles": {
-        "upload": "보고서 보내기…",
-        "text_size": "글자 크기",
         "start_tab": "시작 탭"
     },
     "tools": {
-        "section_diag": "진단",
-        "export": "진단 보고서 내보내기",
-        "export_note": "{}에 저장했습니다. 버그 신고에 첨부하세요. 일련번호는 절대 포함되지 않습니다.",
-        "section_start": "시작하기",
-        "section_update": "업데이트",
         "logs_keep": "보관할 보고서",
         "logs_keep_all": "전체",
         "logs_keep_n": "최근 {}개",
@@ -298,47 +290,25 @@
         "logs_days_n": "{}일",
         "logs_keep_mb": "보고서 공간",
         "logs_note": "{}의 진단 보고서, 충돌 파일, 세션 로그, 온라인으로 보낸 보고서의 링크에 각각 따로, 시작할 때와 제한을 바꿀 때 적용됩니다. 가장 최근 것은 항상 남습니다.",
-        "language": "언어",
-        "theme": "테마",
         "start_tab": "시작 탭",
-        "section_about": "정보",
-        "version": "버전",
         "mode": "실행 모드",
         "mode_app": "애플리케이션 (전체 메모리)",
         "mode_applet": "애플릿 (앨범에서 실행)",
         "data": "데이터 폴더",
-        "license": "라이선스",
-        "source": "소스 코드",
-        "update": "업데이트 확인",
-        "update_daily": "매일 업데이트 확인",
-        "sphaira_entry": "sphaira GitHub 메뉴에 항목 추가",
-        "update_last": "마지막 확인: {}",
-        "flag_read_only": "읽기 전용",
-        "flag_dev": "개발자",
-        "upload_note": "보고서를 GitHub 계정의 비밀 gist로 보내고(필요하면 먼저 로그인) 링크를 QR 코드와 함께 표시합니다. 도와주는 사람에게 전달하거나 버그 신고에 사용하세요."
+        "section_system": "시스템"
     },
     "about": {
         "changelog_full": "전체 변경 사항",
-        "credits_open": "크레딧 및 라이선스",
-        "credit_author": "개발자",
-        "credit_ui": "인터페이스",
-        "credit_family": "소속",
         "section_support": "PlayShelf 후원하기",
         "support_note": "PlayShelf는 무료 오픈 소스이며 광고가 없습니다. 도움이 되었다면 개발을 후원할 수 있습니다: 휴대폰으로 코드를 스캔하세요(선택하면 크게 표시됩니다).",
         "whats_new_close": "계속",
-        "changelog_hint": "변경 사항",
         "credit_base": "기반",
         "version_newer": "{} ({} 사용 가능)",
         "boreale": "Boréale 홈브류"
     },
     "prefs": {
-        "section_app": "앱",
-        "intro": "인트로를 2초 동안 표시",
-        "support_reminder": "한 달에 한 번 PlayShelf 후원 알림 표시",
         "notices_others": "다른 Boréale 홈브루의 알림",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
-        "look_shared": "다른 Boréale 홈브류와 같은 모양",
-        "effects": "시각 효과",
         "effects_values": {
             "full": "항상 전체",
             "auto": "자동: TV에서는 전체",
@@ -350,36 +320,16 @@
         "title": "업데이트 가능"
     },
     "dev": {
-        "section": "개발자",
-        "mode": "개발자 모드",
-        "read_only": "읽기 전용 모드",
-        "report": "진단 보고서 보기",
         "report_title": "진단 보고서",
-        "clear_cache": "캐시 비우기",
-        "clear_logs": "로그 파일 삭제",
-        "frame_stats": "프레임 통계",
-        "frame_stats_note": "PlayShelf가 열려 있는 동안 1초마다 한 줄씩 logs/frame_stats.txt에 기록합니다: 모드(TV 또는 휴대)와 화면 크기, 표시 중인 화면, 초당 프레임 수, 프레임당 UI 계산 시간(평균과 최대, ms), 두 프레임 사이 간격(평균과 최대), 늦게 온 프레임 수(20ms 초과). 화면끼리, 또는 배경 광채를 켠 상태와 끈 상태를 비교하려면: 각 화면을 아무것도 누르지 않고 30초간 TV 모드, 이어서 휴대 모드로 띄워 두세요. 켤 때마다 파일은 처음부터 다시 쓰입니다.",
-        "frame_stats_on": "1초마다 한 줄: {}",
-        "frame_stats_wait": "1초 뒤 첫 줄…",
-        "mode_off_body": "개발자 모드를 끌까요? 정보 › 도움말 및 진단 탭 맨 아래의 개발자 항목이 사라지고 플레이 타이머 기록이 멈춥니다. 정보 › 버전에서 Y를 일곱 번 누르면 다시 나타납니다.",
-        "mode_off_confirm": "끄기",
-        "read_only_off_body": "읽기 전용 모드를 종료할까요? PlayShelf가 다시 콘솔을 변경할 수 있게 됩니다(설치, 삭제).",
-        "read_only_off_confirm": "변경 허용",
-        "already_on": "개발자 모드가 이미 켜져 있습니다.",
-        "enabled": "개발자 모드를 켰습니다: 정보 › 도움말 및 진단 탭 맨 아래를 확인하세요.",
-        "presses_left": "{}번 더 누르면 개발자 모드가 켜집니다.",
-        "presses_left_one": "1번 더 누르면 개발자 모드가 켜집니다.",
-        "glow": "배경 광채"
+        "enabled": "개발자 모드를 켰습니다: 정보 › 개발자를 확인하세요.",
+        "cpu_boost": "설치 중 CPU 부스트",
+        "section_install": "설치"
     },
     "dev_build": {
         "open": "다른 빌드 설치",
         "install": "설치",
         "sign_in": "main과 풀 리퀘스트 빌드를 보려면 GitHub에 로그인",
         "open_github": "GitHub에서 보기"
-    },
-    "github": {
-        "not_signed_in": "로그인 안 됨",
-        "signed_in_short": "로그인됨"
     },
     "quick": {
         "hint": "언어 및 테마"
@@ -917,7 +867,6 @@
         "with_update": ", with the installed update merged in"
     },
     "logs": {
-        "level": "로그 수준",
         "level_values": {
             "error": "오류",
             "warn": "경고",
@@ -931,20 +880,6 @@
             "info": "일어나는 일을 실시간으로 (기본)",
             "debug": "단계와 소요 시간, 코드",
             "verbose": "모든 교환과 값"
-        },
-        "max_kb": "로그 파일 크기",
-        "size_kb": "{} KB",
-        "size_mb": "{} MB",
-        "keep_files": "보관할 이전 파일 수",
-        "files_n": "{}"
-    },
-    "journal": {
-        "title": "로그",
-        "open": "로그 열기",
-        "level": "수준",
-        "module": "모듈",
-        "all_modules": "모든 모듈",
-        "empty": "이 수준의 로그가 없습니다.",
-        "count": "{}줄"
+        }
     }
 }

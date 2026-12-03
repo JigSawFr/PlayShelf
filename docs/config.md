@@ -42,7 +42,7 @@ PlayShelf keeps its settings in `sd:/config/playshelf/config.json` (`./playshelf
 | `update_latest` | a version | none | The latest release the last check found |
 | `update_snooze_version` | a version | none | The release *Later* was chosen for on the update screen… |
 | `update_snooze_until` | `YYYY-MM-DD` | none | …and until when (30 days at most) |
-| `dev_mode` | `true`, `false` | `false` | The developer tools (seven presses of Ⓨ on *About › Version*) |
+| `dev_mode` | `true`, `false` | `false` | The developer tools (seven presses of Ⓨ on *About*'s header) |
 | `frame_stats` | `true`, `false` | `false` | *Developer › Frame statistics* |
 | `crypto` | `auto`, `software`, `hardware` | `auto` | *Developer › Encryption (AES, SHA-256)*: what installs decrypt and hash with. The console's CPU has instructions for both: `auto` and `hardware` use them once they have answered known test values the way the portable code does (a CPU that fails them is left aside, said in the log); `software` never does. *Encryption benchmark* measures both in MB/s. Each install writes its pace to the log. |
 | `cpu_boost` | `true`, `false` | `true` | *Developer › CPU boost while installing*: the console's CPU is raised (libnx's fast-load mode) while an install or a compression runs, and put back after, on any way out. Each install writes its pace to the log, to compare. |

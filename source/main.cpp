@@ -32,7 +32,8 @@
 #include "action/screen_flow.hpp"
 #include "action/caches_flow.hpp"
 #include "action/log_prune_flow.hpp"
-#include "action/logs_flow.hpp"
+#include "action/log_logic.hpp"
+#include "action/log_prefs_flow.hpp"
 #include "action/notices.hpp"
 #include "action/rollback_flow.hpp"
 #include "activity/init_error_activity.hpp"
@@ -136,9 +137,18 @@ std::string build_name()
     return std::format("PlayShelf {} ({})", app::version(), app::commit().empty() ? "?" : app::commit());
 }
 
+// The multi-word prefixes of the app's lines: a module is one word of 11
+// characters at most (log_logic::set_prefixes; the table outlives the program).
+const log_logic::Prefix LOG_PREFIXES[] = {
+    { "insights data: ", "insights" }, { "sharing files: ", "share" },  { "shared look: ", "shared" },
+    { "saves before an update: ", "saves" }, { "developer mode: ", "mode" }, { "main screen opened", "ui" },
+    { "start-up probe failed", "start-up" }, { "peers.json could not be written", "peers" },
+};
+
 // Every line logged, also in this run's session file (util/session_log.hpp).
 void keep_log_lines()
 {
+    log_logic::set_prefixes(LOG_PREFIXES, sizeof(LOG_PREFIXES) / sizeof(LOG_PREFIXES[0]));
     aurore::Logger::getLogEvent()->subscribe([](aurore::Logger::TimePoint when, aurore::LogLevel level, std::string text) {
         static const char LEVELS[] = "EWIDV";
         const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(when.time_since_epoch()).count() % 1000;
@@ -395,7 +405,7 @@ int main(int argc, char* argv[])
     // Preferences first: their language replaces the console's once Aurore
     // has read it (Aurore's Cadran, in Application::init()).
     config::load();
-    logs_flow::apply();   // the journal's level and rotation (Preferences › Logs), for the app, the kit and the link
+    log_prefs_flow::apply();   // the journal's level and rotation (Preferences › Logs), for the app, the kit and the link
     {
         static const char* LOADED[] = { "missing (first start)", "read", "put aside as config.json.bad", "stuck: not written this run", "newer schema: not written this run" };
         klog::info("config", "config.json {}", LOADED[(int)config::loaded()]);

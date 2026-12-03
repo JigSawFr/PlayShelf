@@ -22,8 +22,7 @@
     },
     "common": {
         "unavailable": "無法使用",
-        "no_limit": "無限制",
-        "line": "{}：{}"
+        "no_limit": "無限制"
     },
     "init_error": {
         "title": "PlayShelf",
@@ -280,16 +279,9 @@
         "featured": "待補全"
     },
     "tiles": {
-        "upload": "傳送報告…",
-        "text_size": "文字大小",
         "start_tab": "啟動時顯示"
     },
     "tools": {
-        "section_diag": "診斷",
-        "export": "匯出診斷報告",
-        "export_note": "已儲存到 {}。請附在錯誤回報中。其中絕不包含序號。",
-        "section_start": "開始使用",
-        "section_update": "更新",
         "logs_keep": "保留報告數",
         "logs_keep_all": "全部",
         "logs_keep_n": "最新 {} 份",
@@ -298,47 +290,25 @@
         "logs_days_n": "{} 天",
         "logs_keep_mb": "報告佔用空間",
         "logs_note": "適用於 {} 中的診斷報告、當機檔案、工作階段記錄和線上傳送的報告連結，各自分別計算，在啟動時和變更限制時執行。最新的一份一律保留。",
-        "language": "語言",
-        "theme": "主題",
         "start_tab": "啟動時顯示",
-        "section_about": "關於",
-        "version": "版本",
         "mode": "啟動模式",
         "mode_app": "應用程式（完整記憶體）",
         "mode_applet": "Applet（從相簿啟動）",
         "data": "資料夾",
-        "license": "授權",
-        "source": "原始碼",
-        "update": "檢查更新",
-        "update_daily": "每天檢查更新",
-        "sphaira_entry": "在 sphaira 的 GitHub 選單中顯示",
-        "update_last": "上次檢查：{}",
-        "flag_read_only": "唯讀",
-        "flag_dev": "開發者",
-        "upload_note": "將報告傳送到你 GitHub 帳號中的私密 gist（如有需要請先登入），並顯示其連結與 QR 碼：交給協助你的人，或用它提交錯誤回報。"
+        "section_system": "系統"
     },
     "about": {
         "changelog_full": "完整更新列表",
-        "credits_open": "致謝與授權",
-        "credit_author": "開發者",
-        "credit_ui": "介面",
-        "credit_family": "所屬",
         "section_support": "支持 PlayShelf",
         "support_note": "PlayShelf 免費、開源且無廣告。如果它對您有幫助，可以支持它的開發：用手機掃描 QR 碼（選取可放大）。",
         "whats_new_close": "繼續",
-        "changelog_hint": "更新內容",
         "credit_base": "基於",
         "version_newer": "{}（{} 可用）",
         "boreale": "Boréale 自製軟體"
     },
     "prefs": {
-        "section_app": "應用程式",
-        "intro": "顯示開場畫面 2 秒",
-        "support_reminder": "每月提醒一次支持 PlayShelf",
         "notices_others": "其他 Boréale homebrew 的通知",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
-        "look_shared": "與其他 Boréale 自製軟體外觀相同",
-        "effects": "視覺效果",
         "effects_values": {
             "full": "始終完整",
             "auto": "自動：電視上完整",
@@ -350,36 +320,16 @@
         "title": "有可用更新"
     },
     "dev": {
-        "section": "開發者",
-        "mode": "開發者模式",
-        "read_only": "唯讀模式",
-        "report": "顯示診斷報告",
         "report_title": "診斷報告",
-        "clear_cache": "清除快取",
-        "clear_logs": "刪除記錄檔",
-        "frame_stats": "影格統計",
-        "frame_stats_note": "PlayShelf 開啟期間，每秒在 logs/frame_stats.txt 寫一行：模式（電視或手提）與畫面尺寸、顯示的畫面、每秒影格數、介面每影格的計算時間（平均與最大，毫秒）、兩影格間隔（平均與最大）以及延遲的影格數（超過 20 毫秒）。要比較不同畫面，或背景光暈開啟與關閉：每個畫面不做任何操作停留 30 秒，先電視模式再手提模式。每次開啟時檔案都會重新開始。",
-        "frame_stats_on": "每秒一行，寫入 {}",
-        "frame_stats_wait": "一秒後出現第一行…",
-        "mode_off_body": "關閉開發者模式？「關於 › 說明與診斷」底部的開發者工具會消失，遊玩時間限制記錄也會停止。在「關於」的「版本」上按 Y 七次即可恢復。",
-        "mode_off_confirm": "關閉",
-        "read_only_off_body": "退出唯讀模式？之後 PlayShelf 可以再次變更主機（安裝、刪除）。",
-        "read_only_off_confirm": "允許變更",
-        "already_on": "開發者模式已開啟。",
-        "enabled": "開發者模式已開啟：請查看「關於 › 說明與診斷」底部。",
-        "presses_left": "再按{}次即可開啟開發者模式。",
-        "presses_left_one": "再按1次即可開啟開發者模式。",
-        "glow": "背景光暈"
+        "enabled": "開發者模式已開啟：請查看「關於 › 開發者」。",
+        "cpu_boost": "安裝時提升 CPU 頻率",
+        "section_install": "安裝"
     },
     "dev_build": {
         "open": "安裝其他建置",
         "install": "安裝",
         "sign_in": "登入 GitHub 以取得 main 與提取要求的建置",
         "open_github": "在 GitHub 上查看"
-    },
-    "github": {
-        "not_signed_in": "未登入",
-        "signed_in_short": "已登入"
     },
     "quick": {
         "hint": "語言和主題"
@@ -917,7 +867,6 @@
         "with_update": ", with the installed update merged in"
     },
     "logs": {
-        "level": "記錄等級",
         "level_values": {
             "error": "錯誤",
             "warn": "警告",
@@ -931,20 +880,6 @@
             "info": "即時記錄發生的事（預設）",
             "debug": "步驟及其耗時與代碼",
             "verbose": "每次交換與每個值"
-        },
-        "max_kb": "記錄檔大小",
-        "size_kb": "{} KB",
-        "size_mb": "{} MB",
-        "keep_files": "保留的舊分段",
-        "files_n": "{}"
-    },
-    "journal": {
-        "title": "記錄",
-        "open": "開啟記錄",
-        "level": "等級",
-        "module": "模組",
-        "all_modules": "所有模組",
-        "empty": "此等級下沒有記錄。",
-        "count": "{} 行"
+        }
     }
 }
