@@ -6,18 +6,17 @@ name: pages
 # pr-<number>/, with its link in a comment on the pull request (which says
 # the preview is gone once the pull request is closed).
 #
-# It runs where main's workflows run (workflow_run, pull_request_target), so
+# It runs where main's workflows run (workflow_run), so
 # the github-pages environment, which deploys from main only, takes it; it
 # checks out nothing and runs nothing of a pull request: it only puts the
 # files web.yml built in place. Pull requests from forks are left out (their
 # pages would be served from this site). Each run publishes everything again,
-# so a closed pull request's preview goes at the next one.
+# so a closed pull request's preview goes at the next one (GitHub blocks
+# pull_request_target on public repositories, so closing does not trigger one).
 on:
   workflow_run:
     workflows: [ web ]
     types: [ completed ]
-  pull_request_target:
-    types: [ closed ]
   workflow_dispatch:
 
 permissions:
@@ -131,7 +130,7 @@ jobs:
 
           </details>
 
-          <sub>Keyboard: arrows, Enter (A), Esc (B), X, Y, L, R, ⇧L (ZL), ⇧R (ZR), + and −; a click is a touch; an on-screen pad on phones. See [web/README.md](https://github.com/${REPO}/blob/${SHA}/web/README.md). The preview goes when the pull request is closed.</sub>
+          <sub>Keyboard: arrows, Enter (A), Esc (B), X, Y, L, R, ⇧L (ZL), ⇧R (ZR), + and −; a click is a touch; an on-screen pad on phones. See [web/README.md](https://github.com/${REPO}/blob/${SHA}/web/README.md). The preview goes at the first publication after the pull request is closed.</sub>
           EOF
           )
           id=$(gh api "repos/$REPO/issues/$pr/comments" --paginate \
@@ -142,36 +141,3 @@ jobs:
             gh api -X POST "repos/$REPO/issues/$pr/comments" -f body="$body" > /dev/null
           fi
           echo "[pr-$pr]($sim)" >> "$GITHUB_STEP_SUMMARY"
-      # The pull request just closed: its preview is gone with this
-      # deployment, so its comment no longer links to it (nor to its screens).
-      - name: Comment of the closed pull request
-        if: >-
-          github.event_name == 'pull_request_target' &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          MERGED: ${{ github.event.pull_request.merged }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          SITE: ${{ steps.deploy.outputs.page_url }}
-        run: |
-          set -euo pipefail
-          marker='<!-- playshelf-web-simulator -->'
-          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-                 --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\")))][0].id // empty" | head -n 1)
-          [ -n "$id" ] || exit 0
-          if [ "$MERGED" = true ]; then
-            what="Merged: its changes are in [main's simulator](${SITE%/}/simulator/) once main's build is published."
-          else
-            what="Closed without merging."
-          fi
-          body=$(cat <<EOF
-          $marker
-          ### 🕹️ Preview of this pull request
-
-          No longer online (last commit \`${SHA::7}\`): the preview goes when the pull request is closed. ${what}
-          EOF
-          )
-          gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
-          echo "pr-$PR: its comment updated (closed)" >> "$GITHUB_STEP_SUMMARY"
