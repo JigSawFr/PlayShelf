@@ -370,7 +370,7 @@ for _ in range(60):
 else:
     fail("no first screen after the loading screen in 30 s")
 time.sleep(2)
-if not logged("start-up: intro, 2000 ms at least"):
+if not logged("start-up: intro, 800 ms at least"):
     fail("no intro at start-up")
 
 if LOADING:

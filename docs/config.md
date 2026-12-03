@@ -12,7 +12,7 @@ PlayShelf keeps its settings in `sd:/config/playshelf/config.json` (`./playshelf
 | `effects` | `auto`, `full`, `reduced` | `full` | *Preferences › Visual effects*: `auto` keeps the lighter effects off the dock |
 | `density` | `auto`, `comfortable`, `compact`, `dense` | `auto` | the quick settings' *Density*: how close the screens' pieces stand; `auto` is dense on a compact screen |
 | `rail` | `auto`, `open`, `icons` | `auto` | the sidebar: `auto` shows only its icons while a tab has the focus |
-| `intro` | `true`, `false` | `true` | The loading screen stays 2 s at start-up |
+| `intro` | `true`, `false` | `true` | The loading screen stays 0.8 s at start-up |
 | `redraw_on_demand` | `true`, `false` | `true` | The screen is drawn when something changed (and at least once a second) instead of every frame: the same picture for a fraction of the work, so less heat and battery while PlayShelf is open. `false` draws every frame as before. Left as drawn every frame while *Frame statistics* is on, which measures frames. No setting: `config.json` only |
 | `start_tab` | `home`, `library`, `catalogue`, `preferences`, `about` | `home` | *Preferences › Start on* |
 | `look_shared` | `true`, `false` | `true` | the language, the theme, the text size and the visual effects shared with the other Boréale homebrews (`config/boreale/prefs.conf`): taken at start-up, written at each change |
