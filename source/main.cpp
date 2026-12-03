@@ -26,6 +26,7 @@
 #include <aurore/cadran/view/loading_bar.hpp>
 #include <aurore/cadran/view/scroll_view.hpp>
 
+#include "action/dev_hooks.hpp"
 #include "action/crypto_flow.hpp"
 #include "action/frame_stats_flow.hpp"
 #include "action/peer_flow.hpp"
@@ -145,16 +146,12 @@ const log_logic::Prefix LOG_PREFIXES[] = {
     { "start-up probe failed", "start-up" }, { "peers.json could not be written", "peers" },
 };
 
-// Every line logged, also in this run's session file (util/session_log.hpp).
-void keep_log_lines()
+// The app's multi-word log prefixes. Aurore's lines reach the journal and the
+// session file through the kit's own sink (log_settings_flow::apply), so the app
+// no longer subscribes to Logger::getLogEvent: a line would be written twice.
+void register_log_prefixes()
 {
     log_logic::set_prefixes(LOG_PREFIXES, sizeof(LOG_PREFIXES) / sizeof(LOG_PREFIXES[0]));
-    aurore::Logger::getLogEvent()->subscribe([](aurore::Logger::TimePoint when, aurore::LogLevel level, std::string text) {
-        static const char LEVELS[] = "EWIDV";
-        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(when.time_since_epoch()).count() % 1000;
-        const unsigned l = (unsigned)level;
-        session_log::add(std::chrono::system_clock::to_time_t(when), (int)ms, l < 5 ? LEVELS[l] : '?', text);
-    });
 }
 
 // This run's session file, and a crash file for the run before it when it
@@ -303,6 +300,7 @@ void register_views()
     aurore::Application::registerXMLView("CadranDigits",    CadranDigits::create);
 
     NoticeBell::install();   // the bell goes in the header's row at the right
+    dev_hooks::install();    // the Profiler's counters and the Inspector's panel
 }
 
 // After the main loop: the tasks and writes still running finished, the
@@ -314,6 +312,7 @@ void shut_down()
     // The SD-card writes still queued (ui::write_later) are done first.
     http::abort_all();
     ui::finish_background(std::chrono::seconds(3));
+    dev_hooks::remove();
     frame_stats_flow::stop();
     peer_flow::shutdown();
     screen_flow::stop();
@@ -364,7 +363,7 @@ bool run_frame()
 int main(int argc, char* argv[])
 {
     mark_step(StartupStep_Main, "Main");
-    keep_log_lines();
+    register_log_prefixes();
     std::set_terminate(on_terminate);
     app::set_self_path(argc > 0 ? argv[0] : nullptr);
     app::set_open_route(argc, argv);
