@@ -389,8 +389,8 @@ $(I18N_COPY)/i18n.cpp: $(I18N_STAMP) | $(TESTOUT)
 	@# The suffix without a space, as newer clang wants it (-Wdeprecated-literal-operator),
 	@# in this copy only: Aurore itself is built as it is.
 	@sed 's/operator"" _i18n/operator""_i18n/' $(I18N_COPY)/library/lib/core/i18n.cpp > $@
-# With its string and file helpers (core/util.cpp), as it is.
-i18n_threads_SRC   := $(I18N_COPY)/i18n.cpp library/aurore/library/lib/core/util.cpp tests/i18n_threads/test.cpp
+# With its string and file helpers (core/util.cpp), and the logger and hooks they log through, as they are.
+i18n_threads_SRC   := $(I18N_COPY)/i18n.cpp library/aurore/library/lib/core/util.cpp library/aurore/library/lib/core/logger.cpp library/aurore/library/lib/core/hooks.cpp tests/i18n_threads/test.cpp
 i18n_threads_FLAGS := -std=c++23 -isystem $(I18N_COPY)/library/include -isystem library/aurore/library/include \
                       $(addprefix -isystem library/aurore/library/,include/aurore/extern include/aurore/extern/nanovg \
                         include/aurore/extern/tinyxml2 lib/extern/tweeny/include lib/extern/yoga) \
