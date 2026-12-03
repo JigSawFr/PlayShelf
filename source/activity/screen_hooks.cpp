@@ -151,7 +151,7 @@ void install_screen_hooks()
     // PlayShelf itself, for the header: its version and commit, its logo,
     // its read-only mode, the console's clock, a tab's name.
     h.version = []() { return app::version(); };
-    h.commit = []() { return app::commit(); };
+    h.commit = []() { return app::badge_commit(); };
     h.is_release = []() { return app::is_release(); };
     h.read_only = []() { return app::read_only(); };
     h.today = []() { return ui::today_date(); };

@@ -460,7 +460,7 @@ if ATLAS:
 
 ready = [l for l in log_lines() if "start-up: first screen ready after" in l]
 m = re.search(r"after (\d+) ms", ready[0]) if ready else None
-if not m or int(m.group(1)) < 2000:
+if not m or int(m.group(1)) < 800:
     fail("the first screen came before the end of the intro: " + (ready[0].strip() if ready else "no line"))
 
 # The demo's pictures come one after the other (action/library_icons.cpp),

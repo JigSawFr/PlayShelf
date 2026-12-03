@@ -294,6 +294,8 @@
         "mode": "Modo de execução",
         "mode_app": "Aplicativo (memória completa)",
         "mode_applet": "Applet (aberto pelo álbum)",
+        "build": "Build",
+        "release_candidate": "candidata a versão (pull request nº {})",
         "data": "Pasta de dados",
         "section_system": "Sistema"
     },

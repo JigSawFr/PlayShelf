@@ -45,6 +45,8 @@ DevTab::DevTab()
         column->addView(cell);
         return cell;
     };
+    build_id = reading("playshelf/tools/build"_i18n);
+    build_id->setId("dv_build_id");
     launch = reading("playshelf/tools/mode"_i18n);
     launch->setId("dv_launch");
     data   = reading("playshelf/tools/data"_i18n);
@@ -98,7 +100,7 @@ DevTab::DevTab()
     cadran::List list(this, true);
     // What the console runs and where PlayShelf keeps its files, as readings
     // (tiles like the Console screen's) rather than right-aligned values.
-    if (aurore::Box* tiles = list.tiles({ { "dv_launch", "gamepad" }, { "dv_data", "folder" } }, false))
+    if (aurore::Box* tiles = list.tiles({ { "dv_build_id", "info" }, { "dv_launch", "gamepad" }, { "dv_data", "folder" } }, false))
         tiles->setMarginBottom(20);
     std::vector<std::pair<const char*, const char*>> icons = { { "dv_cpu_boost", "bolt" }, { "dv_install", "save" },
                                                                 { "dv_compress", "save" } };
@@ -114,6 +116,10 @@ void DevTab::refresh()
     sysinfo_get(&si);
     launch->setDetailText(si.applet_mode ? "playshelf/tools/mode_applet"_i18n : "playshelf/tools/mode_app"_i18n);
     data->setDetailText(paths::data_dir());
+    std::string build_text = app::commit().empty() ? app::version() : app::version() + " · " + app::commit();
+    if (app::release_pr() > 0)   // a build of the release pull request is not the release
+        build_text += " · " + aurore::getStr("playshelf/tools/release_candidate", std::to_string(app::release_pr()));
+    build_id->setDetailText(build_text);
     cpu_boost->setOn(config::get().cpu_boost, false);
     rows.refresh();
 }
