@@ -40,7 +40,7 @@ Um jogo conhecido apenas pelo nome do ficheiro recebe o seu nome e o seu ícone 
 
 *Sobre › Ajuda e diagnóstico*:
 
-- **Exportar relatório de diagnóstico** guarda um no cartão SD, para anexar a um [relatório de erro](https://github.com/JigSawFr/PlayShelf/issues/new). Nunca contém o número de série da consola.
+- **Exportar relatório de diagnóstico** guarda um no cartão SD, para anexar a um relatório de erro. Nunca contém o número de série da consola.
 - **Enviar um relatório…** coloca-o num gist secreto da sua conta GitHub e mostra a sua ligação com um código QR.
 - Sem nenhuma rede nem conta, o relatório pode sair da consola como fotografias: no modo de programador, *Mostrar o relatório de diagnóstico* e depois **R** mostra-o como códigos QR (quatro por página, com o início do registo deixado de fora se fossem demasiados). Fotografe cada código, por qualquer ordem, e execute `python3 tools/decode_report.py photo1.jpg photo2.jpg …` (precisa de `pip install zxing-cpp pillow zstandard`) para reconstituir o relatório; anexe o ficheiro que ele escreve ao relatório de erro.
 

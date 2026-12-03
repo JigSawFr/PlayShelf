@@ -540,7 +540,7 @@ def page(t, lang, to_root, path, title, body, description=None, body_class="", f
         columns=[(t("docs_title"), [(t(f"doc_{p}"), f"{home}docs/{p}/") for p, s in DOCS if s == "guide"]),
                  ("PlayShelf", [("GitHub", REPO_URL), (t("footer_changelog"), f"{home}changelog/"),
                                 (t("releases_feed"), f"{SITE_URL}releases.atom"),
-                                (t("report_bug"), f"{REPO_URL}/issues/new")])],
+                                (t("report_bug_soon"), None)])],
         about=[t("footer_license")], fine=t("footer_nintendo"))
     # The audience, counted by Umami Cloud (site/README.md), only from the
     # site's own address; a pull request's preview has none.

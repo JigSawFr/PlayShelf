@@ -40,7 +40,7 @@ Ein Spiel, das nur durch seinen Dateinamen bekannt ist, bekommt seinen Namen und
 
 *Info › Hilfe & Diagnose*:
 
-- **Diagnosebericht exportieren** speichert einen auf der SD-Karte, zum Anhängen an einen [Fehlerbericht](https://github.com/JigSawFr/PlayShelf/issues/new). Er enthält nie die Seriennummer der Konsole.
+- **Diagnosebericht exportieren** speichert einen auf der SD-Karte, zum Anhängen an einen Fehlerbericht. Er enthält nie die Seriennummer der Konsole.
 - **Bericht senden…** legt ihn in einem geheimen Gist deines GitHub-Kontos ab und zeigt seinen Link mit einem QR-Code.
 - Ganz ohne Netzwerk oder Konto kann der Bericht die Konsole als Fotos verlassen: Im Entwicklermodus zeigt *Diagnosebericht anzeigen*, dann **R**, ihn als QR-Codes (vier pro Seite, der Anfang des Logs wird weggelassen, wenn es zu viele würden). Fotografiere jeden Code, in beliebiger Reihenfolge, und führe `python3 tools/decode_report.py photo1.jpg photo2.jpg …` aus (braucht `pip install zxing-cpp pillow zstandard`), um den Bericht wieder zusammenzusetzen; hänge die Datei, die es schreibt, an den Fehlerbericht an.
 
