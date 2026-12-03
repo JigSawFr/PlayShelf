@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,5 +53,35 @@ enum class Order { None, PauseDownloads };
 // button is pressed with "PRESS"; anything else, another entity or an empty
 // payload (a retained order cleared) is no order.
 Order parse_order(std::string_view sub, std::string_view payload);
+
+// What PlayShelf does as it does it, on `playshelf/event` (not retained, schema 1):
+// a download finished or failed, the queue emptied. Told once, when it happens:
+// `Watch` remembers each job's state between two looks at the queue, and a look
+// gives the events since the last. The first look only learns (no event for
+// what was already there); a job that disappears (removed by the user) says
+// nothing. `queue_empty` follows a finished or failed job that left nothing
+// waiting, running or paused.
+constexpr int    EVENT_SCHEMA = 1;
+constexpr size_t EVENT_REASON_MAX = 160;   // bytes of a failure's reason carried in the event
+
+struct Event
+{
+    std::string type;     // "download_finished", "download_failed", "queue_empty"
+    std::string title;    // the game's name, else the job's ("" for queue_empty)
+    std::string reason;   // download_failed: why, cut short ("" otherwise)
+    uint32_t    pending = 0;   // jobs left not finished (waiting, running or paused) once it happened
+};
+
+struct Watch
+{
+    bool                                   primed = false;
+    std::map<std::string, download::State> seen;   // job id -> its state at the last look
+};
+
+std::vector<Event> watch_events(Watch& w, const std::vector<download::Job>& jobs);
+
+// The `event` document: `ts` is the time it is told (seconds since 1970, 0 when the clock is not known).
+// Empty when it does not fit the buffer.
+std::string event_json(const Event& e, int64_t ts);
 
 }   // namespace link_state

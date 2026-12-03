@@ -55,6 +55,59 @@ std::string state_json(const Summary& s)
     return j.overflow ? std::string() : std::string(buf, n);
 }
 
+std::vector<Event> watch_events(Watch& w, const std::vector<download::Job>& jobs)
+{
+    std::vector<Event> out;
+    uint32_t           pending = 0;
+    bool               ended = false;   // a job finished or failed at this look
+    for (const download::Job& j : jobs) {
+        if (j.state == download::State::Waiting || j.state == download::State::Running || j.state == download::State::Paused)
+            pending++;
+    }
+    std::map<std::string, download::State> now;
+    for (const download::Job& j : jobs) {
+        now[j.id] = j.state;
+        if (!w.primed) continue;
+        const auto it = w.seen.find(j.id);
+        if (it != w.seen.end() && it->second == j.state) continue;
+        const std::string title = j.game.empty() ? j.name : j.game;
+        if (j.state == download::State::Done) {
+            out.push_back({"download_finished", title, "", pending});
+            ended = true;
+        } else if (j.state == download::State::Failed) {
+            std::string reason = j.error;
+            if (reason.size() > EVENT_REASON_MAX) {   // not in the middle of a UTF-8 character
+                size_t cut = EVENT_REASON_MAX;
+                while (cut > 0 && (static_cast<unsigned char>(reason[cut]) & 0xC0) == 0x80) cut--;
+                reason.resize(cut);
+            }
+            out.push_back({"download_failed", title, reason, pending});
+            ended = true;
+        }
+    }
+    if (ended && pending == 0) out.push_back({"queue_empty", "", "", 0});
+    w.seen = std::move(now);
+    w.primed = true;
+    return out;
+}
+
+std::string event_json(const Event& e, int64_t ts)
+{
+    char   buf[768];
+    BlJson j;
+    bl_json_init(&j, buf, sizeof(buf));
+    bl_json_obj(&j);
+    bl_json_kint(&j, "schema", EVENT_SCHEMA);
+    bl_json_kstr(&j, "event_type", e.type.c_str());
+    bl_json_kint(&j, "ts", ts);
+    bl_json_kstr_or_null(&j, "title", e.title.c_str());
+    bl_json_kstr_or_null(&j, "reason", e.reason.c_str());
+    bl_json_kint(&j, "pending", e.pending);
+    bl_json_obj_end(&j);
+    const size_t n = bl_json_end(&j);
+    return j.overflow ? std::string() : std::string(buf, n);
+}
+
 Order parse_order(std::string_view sub, std::string_view payload)
 {
     if (sub == "pause_downloads/set" && payload == "PRESS") return Order::PauseDownloads;
