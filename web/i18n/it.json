@@ -66,6 +66,7 @@
     "replaying": "Ripetizione dei passaggi: {n} di {total}",
     "tour": "Tour",
     "report": "Segnala un problema",
+    "report_soon": "Segnala un problema · presto",
     "tour_home": "Home: lo stato della console e dei server, ciò che manca ai tuoi giochi, le novità dei server e giochi per te.",
     "tour_library": "Libreria: i giochi di questa console, le loro versioni e ciò che un server ha di più recente.",
     "tour_catalogue": "Catalogo: i giochi di un server di libreria, qui quelli inventati dello scaffale demo.",

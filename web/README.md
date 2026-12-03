@@ -162,7 +162,9 @@ simulated console as it starts, and fetches the title database
   installed, the Downloads tab and the Preferences, a line above the screen
   for each, in the page's language.
 - **Report a problem** opens a new issue with the steps link, the build,
-  the browser and the end of the log (as much as a URL takes).
+  the browser and the end of the log (as much as a URL takes). Until
+  PlayShelf has a release and its issues, the button says "soon" and does
+  nothing (`REPORTS` in `simulator.js`), like the site's footer.
 - `<body data-playshelf>` says where PlayShelf is: `loading`, `running`,
   `ready` (its first screen is up, `start-up: first screen ready` in its
   log), `error`.

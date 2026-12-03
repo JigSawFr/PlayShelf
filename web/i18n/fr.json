@@ -66,6 +66,7 @@
     "replaying": "Rejeu des étapes : {n} sur {total}",
     "tour": "Visite",
     "report": "Signaler un problème",
+    "report_soon": "Signaler un problème · bientôt",
     "tour_home": "Accueil : où en sont la console et ses serveurs, ce qui manque à vos jeux, les nouveautés des serveurs et des jeux pour vous.",
     "tour_library": "Bibliothèque : les jeux de cette console, leurs versions, et ce qu'un serveur a de plus récent.",
     "tour_catalogue": "Catalogue : les jeux d'un serveur de bibliothèque, ici les jeux inventés de l'étagère de démo.",
