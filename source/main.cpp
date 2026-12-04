@@ -58,6 +58,7 @@
 #include "ui/ui.hpp"
 #include "util/config.hpp"
 #include "util/klog.hpp"
+#include "util/perf.hpp"
 #include "util/cpu_boost.hpp"
 #include "util/crash_dump.h"
 #include "util/crash_report.hpp"
@@ -206,14 +207,17 @@ std::string system_line(const SysInfo& si)
 // recovery screen).
 void show_first(aurore::Activity* first)
 {
+    perf::Timed t("first screen");   // the build and first draw of the first screen, in the report
     aurore::Application::pushActivity(first, aurore::TransitionAnimation::NONE);
+    perf::set_loading(false);   // the loading scene is over: a freeze counts again
     crypto_flow::apply();  // Developer › Encryption: which AES and SHA-256 the installs run on
     caches_flow::apply();  // Developer › the caches section of the report
     frame_stats_flow::apply();  // Help & diagnostics › Developer › Frame statistics, when on
     // Drawn when something changed, and once a second for what changes without
-    // saying so (config.json: redraw_on_demand). Not while the frame statistics
-    // run: they measure every frame.
-    aurore::Application::setRedrawOnDemand(config::get().redraw_on_demand && !frame_stats_flow::running());
+    // saying so (config.json: redraw_on_demand). The frame statistics count
+    // the frames drawn and skipped and say which mode ran, so they no longer
+    // switch it off.
+    aurore::Application::setRedrawOnDemand(config::get().redraw_on_demand);
     log_prune_flow::run();  // the reports and crashes past the limits of About › Help & diagnostics
     mark_step(StartupStep_FirstScreen, "FirstScreen");
     rollback_flow::started();   // this build starts: nothing to go back from
@@ -455,6 +459,7 @@ int main(int argc, char* argv[])
     // The loading screen first, with nothing slow before it, and drawn at once
     // (no fade: a frame at alpha 0 is a black one). The rest of the start-up
     // runs from the end of that first frame.
+    perf::set_loading(true);   // freezes while the loading scene shows are told, not counted
     auto* loading = new LoadingActivity();
     aurore::Application::pushActivity(loading, aurore::TransitionAnimation::NONE);
     aurore::sync([loading]() { start(loading); });
