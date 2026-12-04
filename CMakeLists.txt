@@ -223,7 +223,8 @@ list(APPEND PLAYSHELF_SRC ${BOREALE_LINK}/bl_kv.c ${BOREALE_LINK}/bl_app.c ${BOR
                           ${BOREALE_LINK}/bl_jread.c ${BOREALE_LINK}/bl_notices.c ${BOREALE_LINK}/bl_updates.c
                           ${BOREALE_LINK}/bl_cache.c ${BOREALE_LINK}/bl_prefs.c
                           ${BOREALE_LINK}/bl_relay.c ${BOREALE_LINK}/bl_relay_nx.c ${BOREALE_LINK}/bl_link_conf.c
-                          ${BOREALE_LINK}/bl_log.c ${BOREALE_LINK}/bl_trace.c)
+                          ${BOREALE_LINK}/bl_log.c ${BOREALE_LINK}/bl_trace.c
+                          ${BOREALE_LINK}/bl_agent_conf.c)
 
 # QR codes (sign-in with GitHub, funding links in About) (MIT, vendored: extern/qrcodegen).
 list(APPEND PLAYSHELF_SRC ${CMAKE_CURRENT_SOURCE_DIR}/extern/qrcodegen/qrcodegen.cpp)

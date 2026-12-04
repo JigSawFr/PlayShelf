@@ -105,6 +105,13 @@ void sanitize(Config& c)
     one_of(c.update_via, { "", "inplace", "auto", "sphaira", "appstore", "manual" }, "");
     one_of(c.dev_builds_order, { "newest", "number" }, "newest");
     one_of(c.library_view, { "grid", "list" }, "grid");
+    if (c.ntp_server.size() > MAX_HOST) c.ntp_server.clear();
+    {
+        std::vector<std::string> servers;
+        for (const auto& s : c.custom_servers)
+            if (!s.empty() && s.size() <= MAX_HOST && servers.size() < MAX_CUSTOM_SERVERS) servers.push_back(s);
+        c.custom_servers = servers;
+    }
     bool tab_ok = false;
     for (const char* t : START_TABS) tab_ok |= c.start_tab == t;
     if (!tab_ok) c.start_tab = "home";
@@ -219,6 +226,10 @@ static void load_shared()
     read_bool(j, "intro", c.intro);
     read_bool(j, "redraw_on_demand", c.redraw_on_demand);
     read_string(j, "dev_builds_order", c.dev_builds_order);
+    read_string(j, "ntp_server", c.ntp_server);
+    if (auto servers = j.find("custom_servers"); servers != j.end() && servers->is_array())
+        for (const auto& v : *servers)
+            if (v.is_string()) c.custom_servers.push_back(v.get<std::string>());
     read_string(j, "library_view", c.library_view);
     read_bool(j, "support_reminder", c.support_reminder);
     read_bool(j, "festive", c.festive);
@@ -302,6 +313,8 @@ bool snapshot(Snapshot& snap)
     j["intro"]           = s_config.intro;
     j["redraw_on_demand"] = s_config.redraw_on_demand;
     j["dev_builds_order"] = s_config.dev_builds_order;
+    j["ntp_server"]       = s_config.ntp_server;
+    j["custom_servers"]   = s_config.custom_servers;
     j["library_view"] = s_config.library_view;
     j["support_reminder"] = s_config.support_reminder;
     j["festive"]          = s_config.festive;
