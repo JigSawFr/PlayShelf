@@ -366,6 +366,10 @@ install_sim_SRC  := $(filter-out tests/%,$(install_txn_SRC)) source/install/cons
 install_sim_CSRC := $(KIT)/sim/sim_sysinfo.c
 install_sim_CFLAGS := -std=gnu11 -I$(KIT)/core -Isource
 install_sim_LIBS := -lzstd
+# The agent's time server in agent.conf (boreale-link's bl_agent_conf, C: built apart).
+agent_conf_SRC    := source/link/agent_conf.cpp $(KIT)/util/paths.cpp tests/agent_conf/test.cpp
+agent_conf_CSRC   := library/boreale-link/source/bl_agent_conf.c library/boreale-link/source/bl_kv.c library/boreale-link/source/bl_log.c
+agent_conf_CFLAGS := -std=gnu11 -Ilibrary/boreale-link/source
 # The header-only helpers: utf8, emoji, text, json_util.
 config_SRC   := $(KIT)/util/paths.cpp $(KIT)/util/date.cpp source/util/config.cpp tests/config/test.cpp
 # The download and its resume: without PLAYSHELF_SIM_DEV_BUILDS the desktop

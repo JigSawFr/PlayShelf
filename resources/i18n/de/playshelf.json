@@ -309,6 +309,7 @@
     "prefs": {
         "notices_others": "Benachrichtigungen der anderen Boréale-Homebrews",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
+        "agent_ntp": "Zeitserver",
         "effects_values": {
             "full": "Immer vollständig",
             "auto": "Automatisch: vollständig am Fernseher",

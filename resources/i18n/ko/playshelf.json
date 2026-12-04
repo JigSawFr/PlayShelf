@@ -309,6 +309,7 @@
     "prefs": {
         "notices_others": "다른 Boréale 홈브루의 알림",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
+        "agent_ntp": "시간 서버",
         "effects_values": {
             "full": "항상 전체",
             "auto": "자동: TV에서는 전체",

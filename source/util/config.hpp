@@ -67,6 +67,9 @@ struct Config : kit_settings::Settings
 // "schema" in config.json (none counts as 1): one more when a key changes
 // meaning. The keys this build does not know are written back as they were.
 constexpr int    SCHEMA             = 1;
+// The time server (kit_settings ntp_server) and the ones saved (custom_servers): a DNS name, ten at most.
+constexpr size_t MAX_HOST           = 253;
+constexpr size_t MAX_CUSTOM_SERVERS = 10;
 // The languages PlayShelf is translated into, after "system" (the console's
 // own): Aurore's Cadran's (ui::LANGUAGES), each with
 // resources/i18n/<code>/playshelf.json here. tools/check_resources.py

@@ -32,6 +32,7 @@ class PreferencesTab : public TabBase
     void show_titledb();
     void show_share();
     void show_agent();
+    void show_agent_ntp();
     void show_link_conf();   // the broker's settings on their row   // the Boréale agent's state on its row
 
     cadran::List list;
@@ -48,6 +49,7 @@ class PreferencesTab : public TabBase
     AURORE_BIND(aurore::BooleanCell, compression,    "pf_compression");
     AURORE_BIND(aurore::BooleanCell, link_publish,   "pf_link_publish");
     AURORE_BIND(aurore::DetailCell,  agent,          "pf_agent");
+    AURORE_BIND(aurore::DetailCell,  agent_ntp,      "pf_agent_ntp");
     AURORE_BIND(aurore::DetailCell,  link_conf,      "pf_link_conf");
     AURORE_BIND(aurore::BooleanCell, share_files,    "pf_share_files");
     AURORE_BIND(aurore::DetailCell,  connections,    "pf_connections");

@@ -309,6 +309,7 @@
     "prefs": {
         "notices_others": "其他 Boréale homebrew 的通知",
         "link_publish": "Publish PlayShelf's state (Boréale agent)",
+        "agent_ntp": "时间服务器",
         "effects_values": {
             "full": "始终完整",
             "auto": "自动：电视上完整",

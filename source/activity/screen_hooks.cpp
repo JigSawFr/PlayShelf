@@ -23,6 +23,7 @@
 #include "tab/dev_tab.hpp"
 #include "tab/tab_base.hpp"
 #include "action/updates_for_all.hpp"
+#include "link/agent_conf.hpp"
 #include "ui/app_hooks.hpp"
 #include "ui/ui.hpp"
 #include "util/paths.hpp"
@@ -198,6 +199,11 @@ void install_screen_hooks()
             *bytes += (uint64_t)e.file_size(ec);
         }
         return !ec;
+    };
+
+    // The agent's time server follows the one PlayShelf is set to (ntp_pick_flow).
+    a.save_agent_ntp = [](const std::string& host, bool* changed, std::string* error) {
+        return agent_conf::save_ntp(host, changed, error);
     };
 
     a.open_notices = []() { NoticesActivity::open(); };

@@ -15,6 +15,7 @@
 #include "action/log_prefs_flow.hpp"
 #include "action/log_prune_flow.hpp"
 #include "action/not_interested.hpp"
+#include "action/ntp_pick_flow.hpp"
 #include "action/notices.hpp"
 #include "action/titledb_flow.hpp"
 #include "action/peer_flow.hpp"
@@ -186,6 +187,13 @@ PreferencesTab::PreferencesTab()
     // The Boréale agent: boreale-kit's screen (install, update, start, stop, remove).
     agent->registerClickAction([](aurore::View*) {
         aurore::Application::pushActivity(new AgentActivity());
+        return true;
+    });
+    // The time server the agent measures the clock against: the region, then
+    // the server (boreale-kit); the agent's agent.conf follows the choice.
+    agent_ntp->registerClickAction([this](aurore::View*) {
+        klog::debug("prefs", "agent time server: picker opened (now {})", ntp_pick::current_server());
+        ntp_pick::pick_server(ui::guarded(this->alive, [this]() { this->show_agent_ntp(); }));
         return true;
     });
     // The broker's settings every Boréale homebrew shares (link.conf): boreale-kit's screen.
@@ -371,7 +379,7 @@ PreferencesTab::PreferencesTab()
     for (const auto& i : prefs_rows::ICONS) lines.emplace_back(i.id, i.icon);
     this->list.tiles(tiles, false);
     lines.insert(lines.end(), {
-        { "pf_notices_others", "bell" }, { "pf_link_publish", "upload" }, { "pf_agent", "server" }, { "pf_link_conf", "globe" },
+        { "pf_notices_others", "bell" }, { "pf_link_publish", "upload" }, { "pf_agent", "server" }, { "pf_agent_ntp", "globe" }, { "pf_link_conf", "globe" },
         { "pf_keep_awake", "bolt" }, { "pf_saves_before_update", "save" }, { "pf_share_files", "upload" }, { "pf_compression", "save" }, { "pf_connections", "server" },
         { "pf_prefetch", "folder" }, { "pf_screen_off", "eye" },
         { "pf_titledb", "shelf" }, { "pf_title_sources", "list" }, { "pf_nlib_api", "globe" },
@@ -523,6 +531,13 @@ void PreferencesTab::show_agent()
     agent->detail->setThemeColor("textColor", color);
 }
 
+void PreferencesTab::show_agent_ntp()
+{
+    const std::string host = ntp_pick::current_server();
+    klog::verbose("prefs", "agent time server shown: {}", host);
+    agent_ntp->setDetailText(host);
+}
+
 void PreferencesTab::show_link_conf()
 {
     const char* color = "cadran/text2";
@@ -555,6 +570,7 @@ void PreferencesTab::refresh()
     notices_others->setOn(cfg.notices_others, false);
     link_publish->setOn(cfg.link_publish, false);
     this->show_agent();
+    this->show_agent_ntp();
     this->show_link_conf();
     keep_awake->setOn(cfg.keep_awake, false);
     saves_before_update->setOn(cfg.saves_before_update, false);

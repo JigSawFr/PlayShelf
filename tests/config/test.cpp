@@ -184,6 +184,30 @@ static void test_fields()
 }
 
 // What is saved reads back the same.
+// The time server (ntp_server) and the saved ones (custom_servers): read,
+// the empty, too long and surplus entries left out, written back.
+static void test_ntp_servers()
+{
+    std::string many;
+    for (int i = 0; i < 12; i++) many += (i ? ",\"s" : "\"s") + std::to_string(i) + ".example.org\"";
+    write_config("{\"ntp_server\":\"ntp.nict.jp\",\"custom_servers\":[\"\",\"a.example.org\",3,\"" + std::string(300, 'x') + "\"," + many + "]}");
+    config::load();
+    const auto& c = config::get();
+    CHECK(c.ntp_server == "ntp.nict.jp");
+    CHECK(c.custom_servers.size() == config::MAX_CUSTOM_SERVERS);
+    CHECK(c.custom_servers.front() == "a.example.org");
+
+    write_config("{\"ntp_server\":\"" + std::string(300, 'x') + "\"}");
+    config::load();
+    CHECK(config::get().ntp_server.empty() && config::get().custom_servers.empty());
+
+    write_config("{\"ntp_server\":\"europe.pool.ntp.org\",\"custom_servers\":[\"a.example.org\"]}");
+    config::load();
+    CHECK(save_config());
+    config::load();
+    CHECK(config::get().ntp_server == "europe.pool.ntp.org" && config::get().custom_servers.size() == 1);
+}
+
 static void test_round_trip()
 {
     config::get() = config::Config{};
@@ -351,6 +375,7 @@ int main()
     test_damaged();
     test_fields();
     test_crypto();
+    test_ntp_servers();
     test_round_trip();
     test_schema();
     test_tmp_recovery();

@@ -540,6 +540,22 @@ key("Return")
 time.sleep(1)
 shot("16_link_conf")
 key("Escape")
+# Preferences › Time server: the region, then the server (boreale-kit's picker); the agent's agent.conf follows.
+go_to("Time server", "Up")
+shot("16a_ntp_row")
+key("Return")
+time.sleep(1)
+shot("16b_ntp_region")
+key("Return")                # the region of the current server
+time.sleep(1)
+shot("16c_ntp_server")
+key("Down")
+key("Return")
+time.sleep(2)
+shot("16d_ntp_set")
+agent_conf = os.path.join(run_dir, "playshelf_data", "sd", "config", "boreale", "agent.conf")
+if "ntp_server=" not in (open(agent_conf).read() if os.path.exists(agent_conf) else ""):
+    fail("picking a time server does not write the agent's copy")
 key("Left")                  # back to the rail, on Preferences
 key("Down")                  # About
 shot("06_about")
