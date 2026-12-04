@@ -404,6 +404,9 @@ no_prices_SRC := $(KIT)/util/paths.cpp source/action/notice_logic.cpp source/uti
 # A cache folder's files past their life, removed.
 cache_purge_SRC := source/util/cache_purge.cpp tests/cache_purge/test.cpp
 
+# The names of the screens in the frame statistics.
+screen_name_logic_SRC := source/action/screen_name_logic.cpp tests/screen_name_logic/test.cpp
+
 # The decoded covers kept in memory, and the size bound of their folder.
 icon_cache_SRC := source/util/icon_cache.cpp tests/icon_cache/test.cpp
 

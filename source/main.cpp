@@ -5,6 +5,7 @@
 // General Public License v3 or later; it comes with NO WARRANTY. See the
 // LICENSE file or <https://www.gnu.org/licenses/gpl-3.0.html> for details.
 #include <aurore.hpp>
+#include <cxxabi.h>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -31,6 +32,7 @@
 #include "action/frame_stats_flow.hpp"
 #include "action/peer_flow.hpp"
 #include "action/screen_flow.hpp"
+#include "action/screen_name_logic.hpp"
 #include "action/caches_flow.hpp"
 #include "action/log_prune_flow.hpp"
 #include "action/log_logic.hpp"
@@ -54,6 +56,7 @@
 #include "tab/home_tab.hpp"
 #include "tab/library_tab.hpp"
 #include "tab/preferences_tab.hpp"
+#include "tab/tab_base.hpp"
 #include "ui/festive_overlay.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
@@ -341,10 +344,52 @@ void close_stats()
 #endif
 }
 
+// A class name as the code spells it ("GamesActivity"), for the journal.
+std::string readable_type(const char* mangled)
+{
+    int status = 0;
+    char* name = abi::__cxa_demangle(mangled, nullptr, nullptr, &status);
+    std::string out = status == 0 && name ? name : mangled;
+    std::free(name);
+    return out;
+}
+
+// Debug: which screen is on top, logged when it changes (looked at every few
+// frames: a screen that opens and closes in between is not seen). Verbose: the
+// whole stack. Developer › Frame statistics: the screen on top by its name (the
+// main screen goes by its tab).
+void trace_screens()
+{
+    static unsigned frame = 0;
+    static aurore::Activity* last_top = nullptr;
+    static size_t last_depth = 0;
+    if (++frame % 6 != 0) return;
+    const std::vector<aurore::Activity*> stack = aurore::Application::getActivitiesStack();
+    aurore::Activity* top = stack.empty() ? nullptr : stack.back();
+    if (top == last_top && stack.size() == last_depth) return;
+    if (top)
+        aurore::Logger::debug("screen: {} {} (depth {})", stack.size() >= last_depth ? "opened" : "back to",
+                              readable_type(typeid(*top).name()), stack.size());
+    if (stack.size() > 1) {
+        std::string names;
+        for (aurore::Activity* a : stack) names += (names.empty() ? "" : " > ") + readable_type(typeid(*a).name());
+        aurore::Logger::verbose("screen: stack {}", names);
+    }
+    last_top = top;
+    last_depth = stack.size();
+    if (top) {
+        const std::string name = dynamic_cast<MainActivity*>(top)
+                                     ? TabBase::shown_screen()
+                                     : screen_name_logic::activity_screen(readable_type(typeid(*top).name()));
+        if (!name.empty()) frame_stats_flow::set_screen(name);
+    }
+}
+
 // One frame; false once PlayShelf quits.
 bool run_frame()
 {
     if (!aurore::Application::mainLoop()) return false;
+    trace_screens();
     // The lines the session file waits for, written off the UI thread
     // once they waited long enough (util/session_log.hpp).
     if (session_log::due()) ui::write_later("session log", []() { session_log::flush(); }, "session_log");
