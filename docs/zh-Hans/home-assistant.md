@@ -3,7 +3,7 @@
 
 PlayShelf 可以告诉 [Home Assistant](https://www.home-assistant.io/) 它在做什么：剩余的下载、正在进行的下载、SD 卡的剩余空间。它通过 **Boréale 代理**来实现，这是一个在主机后台运行的小程序，为所有 Boréale 自制软件（目前是 PlayGuard 和 PlayShelf）保持与你的 MQTT broker 的同一个连接。每个自制软件把自己的信息和指令加进去；代理则自行发布主机本身的信息。
 
-你需要一个 MQTT broker（Home Assistant 的 Mosquitto 加载项就可以）、Home Assistant 中的 [Boréale 集成](https://github.com/JigSawFr/boreale-ha)，以及主机上的 Atmosphère（代理是一个 sysmodule）。
+你需要一个 MQTT broker（Home Assistant 的 Mosquitto 加载项就可以）、Home Assistant 中的 [Boréale 集成](https://github.com/boreale-labs/boreale-ha)，以及主机上的 Atmosphère（代理是一个 sysmodule）。
 
 ## 在 Home Assistant 中会出现什么
 

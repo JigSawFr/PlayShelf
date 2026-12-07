@@ -6,7 +6,7 @@
 
 **Nintendo&nbsp;Switch · game&nbsp;library · backups · homebrew**
 
-[![build](https://github.com/JigSawFr/PlayShelf/actions/workflows/build.yml/badge.svg)](https://github.com/JigSawFr/PlayShelf/actions/workflows/build.yml)
+[![build](https://github.com/boreale-labs/PlayShelf/actions/workflows/build.yml/badge.svg)](https://github.com/boreale-labs/PlayShelf/actions/workflows/build.yml)
 [![status: coming soon](https://img.shields.io/badge/status-coming%20soon-orange)](ROADMAP.md)
 [![license: GPLv3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 
@@ -20,9 +20,9 @@
 
 ---
 
-PlayShelf is a Nintendo Switch homebrew that browses a library server you run yourself, that speaks [Lantern](https://lantern.boreale.dev), and installs **your own backups and homebrew** from it, each package checked against the SHA-256 the server announced. It also installs the server's cheats, keeps copies of your saves on it and asks it for a game. A server of another kind (AeroFoil, Ownfoil, a JSON index) needs a [bridge](https://github.com/JigSawFr/lantern-bridge).
+PlayShelf is a Nintendo Switch homebrew that browses a library server you run yourself, that speaks [Lantern](https://lantern.boreale.dev), and installs **your own backups and homebrew** from it, each package checked against the SHA-256 the server announced. It also installs the server's cheats, keeps copies of your saves on it and asks it for a game. A server of another kind (AeroFoil, Ownfoil, a JSON index) needs a [bridge](https://github.com/boreale-labs/lantern-bridge).
 
-It is built on the same technical base and the same *Cadran* look as [PlayGuard](https://github.com/JigSawFr/PlayGuard).
+It is built on the same technical base and the same *Cadran* look as [PlayGuard](https://github.com/boreale-labs/PlayGuard).
 
 > [!WARNING]
 > **Coming soon.** Nothing is released yet: the catalogue, the downloads and the title database work in the [web simulator](https://shelf.boreale.dev/simulator/?utm_source=github&utm_medium=readme), and are still to be checked on a console. **Requires custom firmware (Atmosphère)**; **use at your own risk**.
@@ -74,7 +74,7 @@ The real app, against a simulated console and a demo server of made-up games, in
 
 ## 📦 Install
 
-**Coming soon.** There is nothing to install yet; the first release will come as `playshelf.zip` for the root of the SD card. Watch the repository's [releases](https://github.com/JigSawFr/PlayShelf/releases) to know when it is out. To build it yourself: [CONTRIBUTING.md](CONTRIBUTING.md).
+**Coming soon.** There is nothing to install yet; the first release will come as `playshelf.zip` for the root of the SD card. Watch the repository's [releases](https://github.com/boreale-labs/PlayShelf/releases) to know when it is out. To build it yourself: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## 📖 Documentation
 
@@ -94,7 +94,7 @@ AI coding assistants help with development; every change is reviewed and unit-te
 
 ## 🧭 How it's made
 
-[![Human-led, AI-assisted](https://raw.githubusercontent.com/JigSawFr/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
+[![Human-led, AI-assisted](https://raw.githubusercontent.com/boreale-labs/boreale/main/branding/badge-ai.svg)](https://boreale.dev/how/?utm_source=github&utm_medium=readme)
 
 PlayShelf is built by [JigSawFr](https://github.com/JigSawFr), a full-stack
 engineer who has shipped production software for years, with AI coding
@@ -109,6 +109,6 @@ Nothing in the app calls an AI service. More on [boreale.dev](https://boreale.de
 
 ## 📜 License and credits
 
-**GPLv3**, see [`LICENSE`](LICENSE). Maintained by [JigSawFr](https://github.com/JigSawFr), part of [Boréale](https://boreale.dev/?utm_source=github&utm_medium=readme) with [PlayGuard](https://github.com/JigSawFr/PlayGuard) and [Aurore](https://github.com/JigSawFr/Aurore).
+**GPLv3**, see [`LICENSE`](LICENSE). Maintained by [JigSawFr](https://github.com/JigSawFr), part of [Boréale](https://boreale.dev/?utm_source=github&utm_medium=readme) with [PlayGuard](https://github.com/boreale-labs/PlayGuard) and [Aurore](https://github.com/boreale-labs/Aurore).
 
 <sub>PlayShelf is not affiliated with or endorsed by Nintendo. Nintendo Switch is a trademark of Nintendo.</sub>

@@ -18,7 +18,7 @@ PlayShelf는 모든 색을 테마에서 가져옵니다. 라이트 또는 다크
   | Amethyst | 라이트와 다크 | 보라, 선택한 테마를 따름 |
   | Sand | 라이트 | 따뜻한 종이, 테라코타 강조색 |
   | Winter, Valentine's Day, Lunar New Year, Spring, Summer, Autumn, Halloween, Christmas, New Year's Eve | 라이트와 다크 | 계절과 명절마다 하나씩: 서리와 은색, 장미색, 붉은 칠기와 금색, 벚꽃, 바다와 석양, 단풍, 보라색 밤의 호박, 소나무와 금색, 자정과 샴페인 |
-  | Seasonal | 라이트와 다크 | 달력에 따라 그날에 맞는 것: 10월 17일부터 Halloween, 12월에는 Christmas 등. 저절로 바뀝니다. 계절이나 명절이 시작되는 날, 자정에 또는 본체가 깨어나는 즉시 화면이 그 팔레트로 바뀝니다. 계절은 북반구 기준이며, 정확한 날짜는 Aurore의 [테마 가이드](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons)에 있습니다 |
+  | Seasonal | 라이트와 다크 | 달력에 따라 그날에 맞는 것: 10월 17일부터 Halloween, 12월에는 Christmas 등. 저절로 바뀝니다. 계절이나 명절이 시작되는 날, 자정에 또는 본체가 깨어나는 즉시 화면이 그 팔레트로 바뀝니다. 계절은 북반구 기준이며, 정확한 날짜는 Aurore의 [테마 가이드](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-seasons)에 있습니다 |
 
 - 직접 만든 테마(아래), 그 이름으로.
 
@@ -70,9 +70,9 @@ danger = #ff6b6b
 
 - 색은 `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)`, `rgba(r, g, b, a)`(`a`는 0~1)로 씁니다.
 - `[light]`와 `[dark]` 섹션에는 한 테마에만 해당하는 것을 씁니다. 둘 다 있으면 파일은 *환경 설정 › 테마*를 따릅니다.
-- `[colors]`는 키로 색 하나하나를 지정합니다(목록은 [Aurore의 테마 가이드](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)에 있습니다). 가장 조용한 글자는 `cadran/text3`, 사이드바는 `aurore/sidebar/background`처럼 씁니다.
+- `[colors]`는 키로 색 하나하나를 지정합니다(목록은 [Aurore의 테마 가이드](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#every-key)에 있습니다). 가장 조용한 글자는 `cadran/text3`, 사이드바는 `aurore/sidebar/background`처럼 씁니다.
 - `counterpart = other.theme`(또는 팔레트, `builtin:ocean`)은 한 테마용으로만 만든 파일에서, 다른 테마를 위한 파일, 즉 라이트나 다크에서 같은 모양을 가리킵니다. 다른 테마를 고르면 그쪽으로 바뀝니다.
-- `icon = moon`은 팔레트 목록의 그 줄에 표시되는 모티프입니다. `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle`(기본값), 또는 [Aurore의 아이콘](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format) 중 아무거나.
+- `icon = moon`은 팔레트 목록의 그 줄에 표시되는 모티프입니다. `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle`(기본값), 또는 [Aurore의 아이콘](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-format) 중 아무거나.
 - `background_image = picture.jpg`는 모든 화면 뒤에 이미지를 둡니다. 이미지와 그것을 쓰는 키는 [아래](#테마-폴더와-이미지)에 있습니다.
 - `@include other.inc`는 폴더에 있는 다른 파일의 줄을 그 자리에서 읽습니다(목록에 나타나지 않도록 `.inc`로 이름을 지으세요).
 - `#`로 시작하는 줄은 주석입니다. 뒤에 나온 줄이 앞의 줄보다 우선합니다.
@@ -143,7 +143,7 @@ config/playshelf/themes/
 | 키 | 설명 |
 |---|---|
 | `logo` | 헤더와 정보 화면의 PlayShelf 마크, 그리고 로딩 화면의 아이콘. 정사각형에 맞춰 들어갑니다 |
-| `icon.<name>` | 화면의 아이콘 중 하나(`settings`, `info`, `gamepad`…: [이름 목록](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)). `icon.<name>.tint = true`는 흰색(또는 검은색) 모양을 그 순간의 아이콘 색으로 그립니다 |
+| `icon.<name>` | 화면의 아이콘 중 하나(`settings`, `info`, `gamepad`…: [이름 목록](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#logos-and-images)). `icon.<name>.tint = true`는 흰색(또는 검은색) 모양을 그 순간의 아이콘 색으로 그립니다 |
 | `image.playshelf/cover/placeholder` | 커버가 없는 게임의 이미지([PlayShelf 고유의 이미지](#playshelf-고유의-이미지)) |
 | `preview` | 색 견본 대신 팔레트 목록에 표시되는 테마의 썸네일. 정사각형 이미지, 72 × 72 이상 |
 
@@ -159,7 +159,7 @@ config/playshelf/themes/
 | `particles_color` | 쉼표로 구분한 최대 다섯 가지 색(기본값은 팔레트에서) |
 | `particles_speed`, `particles_layer` | 0.25~4배의 속도. `back`(기본값: 화면 뒤, 카드 사이) 또는 `front`(화면 위, 더 흐리게) |
 
-입자는 계절 팔레트(위)와 같은 규칙을 따릅니다. 움직임이 허용될 때만 움직이며, *움직임 줄이기*이거나 *자동*에서 손에 들고 있을 때는 움직이지 않고, 버튼을 누르지 않은 채 1분이 지나면 멈춥니다. 자세한 내용은 Aurore의 [테마 가이드](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures)에 있습니다.
+입자는 계절 팔레트(위)와 같은 규칙을 따릅니다. 움직임이 허용될 때만 움직이며, *움직임 줄이기*이거나 *자동*에서 손에 들고 있을 때는 움직이지 않고, 버튼을 누르지 않은 채 1분이 지나면 멈춥니다. 자세한 내용은 Aurore의 [테마 가이드](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures)에 있습니다.
 
 ### PlayShelf 고유의 이미지
 
@@ -173,7 +173,7 @@ config/playshelf/themes/
 
 ### 예: Nightfall
 
-밤과 새벽의 달빛 하늘을 담은 완전한 테마 폴더가 PlayShelf 저장소에 있습니다. [`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall)입니다. 이미지는 `tools/make_example_theme.py`가 그리며 각각 수십 KB입니다.
+밤과 새벽의 달빛 하늘을 담은 완전한 테마 폴더가 PlayShelf 저장소에 있습니다. [`docs/examples/themes/nightfall`](https://github.com/boreale-labs/PlayShelf/tree/main/docs/examples/themes/nightfall)입니다. 이미지는 `tools/make_example_theme.py`가 그리며 각각 수십 KB입니다.
 
 ```
 nightfall/

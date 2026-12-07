@@ -2,7 +2,7 @@
 
 Where PlayShelf is going. Nothing here is a promise or a date: it is a list to
 pick from. To propose something, open an
-[issue](https://github.com/JigSawFr/PlayShelf/issues/new); to take something
+[issue](https://github.com/boreale-labs/PlayShelf/issues/new); to take something
 on, say so in an issue first.
 
 The goal: browse a library server you run yourself and install your own

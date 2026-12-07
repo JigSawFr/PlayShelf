@@ -5,7 +5,7 @@ Usage: tools/atlas_contract.py <harness> [<dir>]
 
 <harness> is the built tools/atlas_contract.cpp; <dir> (default: a temporary folder) is where the
 files are kept, laid out like Atlas' data branch. The files come from jsDelivr
-(https://cdn.jsdelivr.net/gh/JigSawFr/Atlas@data/), the one place the app asks for them.
+(https://cdn.jsdelivr.net/gh/boreale-labs/Atlas@data/), the one place the app asks for them.
 
 A file is *wrong* when:
   - Atlas lists it in index.json and jsDelivr does not serve it (a 403 "Package size exceeded the
@@ -25,7 +25,7 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = "https://cdn.jsdelivr.net/gh/JigSawFr/Atlas@data/"
+BASE = "https://cdn.jsdelivr.net/gh/boreale-labs/Atlas@data/"
 # What PlayShelf asks of Atlas (action/popular_flow, changes_flow, insights_index).
 FILES = [
     "platforms/switch/popular.json", "platforms/switch/games.json", "platforms/switch/similar.json",

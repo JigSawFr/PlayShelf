@@ -3,7 +3,7 @@
 
 PlayShelf는 컴퓨터나 NAS에서 직접 운영하는 [Lantern](https://lantern.boreale.dev) 라이브러리 서버에서 설치합니다. 서버의 카탈로그를 읽은 다음 거기서 패키지를 받으며, 각 패키지는 서버가 알린 크기와 SHA-256으로 확인합니다. 서버는 최대 16개까지, 각각 자기 주소로 보관할 수 있습니다.
 
-PlayShelf가 사용하는 프로토콜은 Lantern뿐입니다. 다른 프로토콜을 쓰는 서버(AeroFoil, Ownfoil, JSON 인덱스, Tinfoil)에는 그것을 Lantern으로 제공하는 브리지가 필요합니다. [lantern-bridge](https://github.com/JigSawFr/lantern-bridge)입니다.
+PlayShelf가 사용하는 프로토콜은 Lantern뿐입니다. 다른 프로토콜을 쓰는 서버(AeroFoil, Ownfoil, JSON 인덱스, Tinfoil)에는 그것을 Lantern으로 제공하는 브리지가 필요합니다. [lantern-bridge](https://github.com/boreale-labs/lantern-bridge)입니다.
 
 PlayShelf는 서버에 본체의 식별자를 보내지 않습니다.
 

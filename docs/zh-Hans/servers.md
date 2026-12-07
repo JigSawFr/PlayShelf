@@ -3,7 +3,7 @@
 
 PlayShelf 从你自己运行的游戏库服务器安装游戏，这台服务器可以在电脑或 NAS 上，并支持 [Lantern](https://lantern.boreale.dev)：它读取服务器的目录，然后从中下载软件包，每个软件包都会对照服务器公布的大小和 SHA-256 进行检查。最多可以保存 16 个服务器，每个都有自己的地址。
 
-Lantern 是 PlayShelf 唯一使用的协议。使用其他协议的服务器（AeroFoil、Ownfoil、JSON 索引、Tinfoil 的）需要一个把它作为 Lantern 提供出来的桥接器：[lantern-bridge](https://github.com/JigSawFr/lantern-bridge)。
+Lantern 是 PlayShelf 唯一使用的协议。使用其他协议的服务器（AeroFoil、Ownfoil、JSON 索引、Tinfoil 的）需要一个把它作为 Lantern 提供出来的桥接器：[lantern-bridge](https://github.com/boreale-labs/lantern-bridge)。
 
 PlayShelf 不会向服务器发送主机的任何标识符。
 

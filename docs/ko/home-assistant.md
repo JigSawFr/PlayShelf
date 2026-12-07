@@ -3,7 +3,7 @@
 
 PlayShelf는 남은 다운로드, 진행 중인 다운로드, SD 카드의 남은 공간 등 자신이 하고 있는 일을 [Home Assistant](https://www.home-assistant.io/)에 알릴 수 있습니다. **Boréale 에이전트**를 통해 알리는데, 이는 본체에서 백그라운드로 실행되며 모든 Boréale 홈브루(현재는 PlayGuard와 PlayShelf)를 위해 MQTT 브로커에 연결 하나를 유지하는 작은 프로그램입니다. 각 홈브루는 자신의 정보와 명령을 여기에 추가하고, 에이전트는 본체 자체의 정보를 스스로 게시합니다.
 
-MQTT 브로커(Home Assistant의 Mosquitto 애드온이면 됩니다), Home Assistant의 [Boréale 통합](https://github.com/JigSawFr/boreale-ha), 그리고 본체의 Atmosphère가 필요합니다(에이전트는 sysmodule입니다).
+MQTT 브로커(Home Assistant의 Mosquitto 애드온이면 됩니다), Home Assistant의 [Boréale 통합](https://github.com/boreale-labs/boreale-ha), 그리고 본체의 Atmosphère가 필요합니다(에이전트는 sysmodule입니다).
 
 ## Home Assistant에 나타나는 것
 

@@ -58,7 +58,7 @@ jobs:
 
   # boreale.dev shows each project's latest version: tell it once the release
   # and its assets are out. Needs BOREALE_DISPATCH_TOKEN, a token allowed to
-  # send repository_dispatch to JigSawFr/boreale (Contents: read and write on
+  # send repository_dispatch to boreale-labs/boreale (Contents: read and write on
   # it alone); without it, boreale.dev catches up within a day.
   boreale:
     needs: [ release-please, assets ]
@@ -75,6 +75,6 @@ jobs:
             echo "No BOREALE_DISPATCH_TOKEN: boreale.dev shows $TAG at its daily build." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          GH_TOKEN="$BOREALE_DISPATCH_TOKEN" gh api repos/JigSawFr/boreale/dispatches -f event_type=release > /dev/null \
+          GH_TOKEN="$BOREALE_DISPATCH_TOKEN" gh api repos/boreale-labs/boreale/dispatches -f event_type=release > /dev/null \
             && echo "$TAG: boreale.dev told" >> "$GITHUB_STEP_SUMMARY" \
             || echo "::warning::$TAG: boreale.dev not told (its daily build will show the release)"

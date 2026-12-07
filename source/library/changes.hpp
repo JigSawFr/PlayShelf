@@ -1,4 +1,4 @@
-// changes — what Atlas' last run changed (https://github.com/JigSawFr/Atlas:
+// changes — what Atlas' last run changed (https://github.com/boreale-labs/Atlas:
 // changes.json, schema 1), for the Switch: the games out on the day of the
 // run (`out_today`), the games new on Atlas since its last run (`new`), the
 // trends that moved by 100 points or more (`trends`: `[id, before, now]`).

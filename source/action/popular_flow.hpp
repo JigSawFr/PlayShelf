@@ -1,4 +1,4 @@
-// popular_flow — what Atlas (https://github.com/JigSawFr/Atlas)
+// popular_flow — what Atlas (https://github.com/boreale-labs/Atlas)
 // knows of the games, for Home and a game's page: how well known each is
 // (popular.json: library/popular), its name, its traits, Steam audience and IGDB
 // players' rating (games.json), the games most like it (similar.json) and

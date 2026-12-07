@@ -7,7 +7,7 @@ the site reaches a file of it, the site's own address included (site-url:
 the canonical page, the other languages, the sitemap), and every #anchor an
 id of the page; links out by the rule "liens sortants anonymes" (no referrer
 sent, rel="noreferrer" to a third party, referrerpolicy="strict-origin" to
-*.boreale.dev and github.com/JigSawFr) and their UTM tags (utm_source=shelf
+*.boreale.dev and github.com/boreale-labs or github.com/JigSawFr) and their UTM tags (utm_source=shelf
 and a utm_medium to another of our sites, none to anyone else); the
 Content-Security-Policy, no inline script or style; Umami's tracker; no real
 e-mail address. With, for this site:

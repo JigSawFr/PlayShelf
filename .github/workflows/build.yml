@@ -374,7 +374,7 @@ jobs:
           if-no-files-found: error
 
   # A release: its assets attached to it, with a build provenance
-  # attestation (`gh attestation verify playshelf.nro -R JigSawFr/PlayShelf`).
+  # attestation (`gh attestation verify playshelf.nro -R boreale-labs/PlayShelf`).
   release:
     needs: [ meta, host-tests, desktop, switch ]
     if: ${{ inputs.tag }}

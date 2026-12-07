@@ -10,7 +10,7 @@ Wat te doen als een catalogus niet kan worden gelezen, een server niet wordt gev
 - **deze console is niet gekoppeld aan de server**: koppel opnieuw, vanuit de vraag die PlayShelf stelt of het profiel van de server. Zie [Koppeling](servers.md#koppeling).
 - **geweigerd (de sleutel van de server is niet de gepinde)**: de server is opnieuw geïnstalleerd of kreeg een ander certificaat. Vergeet de koppeling in het profiel van de server en koppel opnieuw, na vergelijking van de nieuwe sleutel. Zie [Certificaten](servers.md#certificaten).
 - **een andere server dan die was gekoppeld**: het adres wordt nu door een andere server beantwoord; controleer het, of koppel opnieuw.
-- **de server spreekt geen Lantern**: het adres is niet dat van een Lantern-server. Een server van een andere soort heeft een [bridge](https://github.com/JigSawFr/lantern-bridge) nodig.
+- **de server spreekt geen Lantern**: het adres is niet dat van een Lantern-server. Een server van een andere soort heeft een [bridge](https://github.com/boreale-labs/lantern-bridge) nodig.
 
 **Opnieuw lezen**, onder de catalogus, leest hem nogmaals van de server.
 

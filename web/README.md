@@ -71,7 +71,7 @@ none of a real game's names, characters or pictures. 24 are on the server,
 - **A title database** (NXMeta's index, `https://nx-meta.nlib.cc/index.json`,
   `titledb/`): every game's name, studio and release, the coming ones among
   them, fetched once at the first start, so Home has its games coming soon.
-- **Atlas' files** (`https://cdn.jsdelivr.net/gh/JigSawFr/Atlas@data/`,
+- **Atlas' files** (`https://cdn.jsdelivr.net/gh/boreale-labs/Atlas@data/`,
   `insights/`; the Switch's in `platforms/switch/`, as Atlas publishes them: `popular.json`, `games.json`, `similar.json` and
   `editions.json`, schema 1, a few games with an IGDB players' rating and one
   edition (*Summit Ascent: Deluxe Edition*),

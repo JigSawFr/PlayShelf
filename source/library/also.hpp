@@ -1,5 +1,5 @@
 // also — the other stores a Switch game is sold on, from also.json (made
-// every week by Atlas, https://github.com/JigSawFr/Atlas, from Wikidata):
+// every week by Atlas, https://github.com/boreale-labs/Atlas, from Wikidata):
 // a game sheet's "Also on" line. Only which stores, never a link or an id
 // to buy by.
 //

@@ -18,7 +18,7 @@ PlayShelf haalt elke kleur uit zijn thema: het lichte of donkere thema, en daaro
   | Amethist | licht en donker | Violet, volgens het gekozen thema |
   | Zand | licht | Warm papier, een terracotta accent |
   | Winter, Valentijnsdag, Chinees nieuwjaar, Lente, Zomer, Herfst, Halloween, Kerstmis, Oudejaarsavond | licht en donker | Een voor elk seizoen en elk feest: vorst en zilver, roze, rode lak en goud, kersenbloesem, zee en zonsondergang, esdoorn, pompoen in een violette nacht, dennen en goud, middernacht en champagne |
-  | Volgens het seizoen | licht en donker | Dat van de dag, volgens de kalender: Halloween vanaf 17 oktober, Kerstmis in december, enzovoort. Het verandert vanzelf: de dag dat een seizoen of een feest begint, nemen de schermen om middernacht zijn palet over, of zodra de console wakker wordt. De seizoenen zijn die van het noordelijk halfrond; de [themagids](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons) van Aurore heeft de exacte dagen |
+  | Volgens het seizoen | licht en donker | Dat van de dag, volgens de kalender: Halloween vanaf 17 oktober, Kerstmis in december, enzovoort. Het verandert vanzelf: de dag dat een seizoen of een feest begint, nemen de schermen om middernacht zijn palet over, of zodra de console wakker wordt. De seizoenen zijn die van het noordelijk halfrond; de [themagids](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-seasons) van Aurore heeft de exacte dagen |
 
 - Je eigen thema's (hieronder), onder hun namen.
 
@@ -70,9 +70,9 @@ danger = #ff6b6b
 
 - Kleuren worden geschreven als `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` of `rgba(r, g, b, a)` (`a` van 0 tot 1).
 - `[light]`- en `[dark]`-secties bevatten wat voor één thema alleen is: met beide volgt het bestand *Voorkeuren › Thema*.
-- `[colors]` stelt elke afzonderlijke kleur in met zijn sleutel (de lijst staat in de [gids voor thema's van Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)), zoals `cadran/text3` voor de stilste tekst of `aurore/sidebar/background` voor de zijbalk.
+- `[colors]` stelt elke afzonderlijke kleur in met zijn sleutel (de lijst staat in de [gids voor thema's van Aurore](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#every-key)), zoals `cadran/text3` voor de stilste tekst of `aurore/sidebar/background` voor de zijbalk.
 - `counterpart = other.theme` (of een palet, `builtin:ocean`), in een bestand dat voor één thema is gemaakt: het bestand met het andere thema, dezelfde look in licht of donker. Het andere thema kiezen schakelt ernaar over.
-- `icon = moon` is het motief dat zijn regel in de paletlijst toont: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (de standaard), of een van de andere [pictogrammen van Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format).
+- `icon = moon` is het motief dat zijn regel in de paletlijst toont: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (de standaard), of een van de andere [pictogrammen van Aurore](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-format).
 - `background_image = picture.jpg` zet een afbeelding achter elk scherm; afbeeldingen en de sleutels die ze gebruiken staan [hieronder](#themamappen-en-afbeeldingen).
 - `@include other.inc` leest op die plek de regels van een ander bestand van de map (geef het de naam `.inc`, zodat het niet in de lijst komt).
 - Regels die met `#` beginnen zijn commentaar; een latere regel wint van een eerdere.
@@ -143,7 +143,7 @@ Een drukke of heldere afbeelding vraagt om een sterkere sluier (0,5 tot 0,7). He
 | Sleutel | Wat |
 |---|---|
 | `logo` | Het merkteken van PlayShelf in de kop en op Info, en zijn pictogram op het laadscherm, in hun vierkant ingepast |
-| `icon.<name>` | Een van de pictogrammen van de schermen (`settings`, `info`, `gamepad`…: [de namen](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` tekent een witte (of zwarte) vorm in de kleur van het pictogram op dat moment |
+| `icon.<name>` | Een van de pictogrammen van de schermen (`settings`, `info`, `gamepad`…: [de namen](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` tekent een witte (of zwarte) vorm in de kleur van het pictogram op dat moment |
 | `image.playshelf/cover/placeholder` | De afbeelding van een game zonder cover ([de eigen afbeeldingen van PlayShelf](#de-eigen-afbeeldingen-van-playshelf)) |
 | `preview` | De miniatuur van het thema in de paletlijst, in plaats van het staal van zijn kleuren: een vierkante afbeelding, minstens 72 × 72 |
 
@@ -159,7 +159,7 @@ Een drukke of heldere afbeelding vraagt om een sterkere sluier (0,5 tot 0,7). He
 | `particles_color` | Tot vijf kleuren, gescheiden door komma's (standaard uit het palet) |
 | `particles_speed`, `particles_layer` | 0,25 tot 4 keer zo snel; `back` (standaard: achter de schermen, tussen de kaarten) of `front` (erover, zwakker) |
 
-Deeltjes volgen dezelfde regels als die van de seizoenspaletten (hierboven): ze bewegen alleen zolang beweging is toegestaan, nooit met *Minder beweging* of in de hand op *Automatisch*, en stoppen na een minuut zonder knopdruk. De [themagids](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) van Aurore heeft elk detail.
+Deeltjes volgen dezelfde regels als die van de seizoenspaletten (hierboven): ze bewegen alleen zolang beweging is toegestaan, nooit met *Minder beweging* of in de hand op *Automatisch*, en stoppen na een minuut zonder knopdruk. De [themagids](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) van Aurore heeft elk detail.
 
 ### De eigen afbeeldingen van PlayShelf
 
@@ -173,7 +173,7 @@ Het `logo` van het thema neemt de plaats in van het merkteken van PlayShelf in d
 
 ### Een voorbeeld: Nightfall
 
-Een complete themamap, een door de maan verlichte hemel bij nacht en bij dageraad, staat in de repository van PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall). Zijn afbeeldingen worden getekend door `tools/make_example_theme.py`, elk een paar tientallen KB:
+Een complete themamap, een door de maan verlichte hemel bij nacht en bij dageraad, staat in de repository van PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/boreale-labs/PlayShelf/tree/main/docs/examples/themes/nightfall). Zijn afbeeldingen worden getekend door `tools/make_example_theme.py`, elk een paar tientallen KB:
 
 ```
 nightfall/

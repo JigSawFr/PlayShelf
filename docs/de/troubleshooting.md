@@ -10,7 +10,7 @@ Was zu tun ist, wenn ein Katalog nicht gelesen werden kann, ein Server nicht gef
 - **diese Konsole ist nicht mit dem Server gekoppelt**: Koppele sie erneut, über die Frage, die PlayShelf stellt, oder das Profil des Servers. Siehe [Kopplung](servers.md#kopplung).
 - **abgelehnt (der Schlüssel des Servers ist nicht der gepinnte)**: Der Server wurde neu installiert oder hat ein anderes Zertifikat bekommen. Vergiss die Kopplung im Profil des Servers und koppele neu, nachdem du den neuen Schlüssel verglichen hast. Siehe [Zertifikate](servers.md#zertifikate).
 - **ein anderer Server als der gekoppelte**: Die Adresse antwortet jetzt mit einem anderen Server; prüfe sie oder koppele neu.
-- **der Server spricht kein Lantern**: Die Adresse gehört nicht zu einem Lantern-Server. Ein Server anderer Art braucht eine [Bridge](https://github.com/JigSawFr/lantern-bridge).
+- **der Server spricht kein Lantern**: Die Adresse gehört nicht zu einem Lantern-Server. Ein Server anderer Art braucht eine [Bridge](https://github.com/boreale-labs/lantern-bridge).
 
 **Neu lesen** unter dem Katalog liest ihn noch einmal vom Server.
 

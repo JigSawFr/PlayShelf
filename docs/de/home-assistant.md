@@ -3,7 +3,7 @@
 
 PlayShelf kann [Home Assistant](https://www.home-assistant.io/) sagen, was es gerade tut: die verbleibenden Downloads, den laufenden, den freien Platz der SD-Karte. Es tut das über den **Boréale-Agent**, ein kleines Programm, das im Hintergrund der Konsole läuft und für alle Boréale-Homebrews eine Verbindung zu deinem MQTT-Broker hält (heute PlayGuard und PlayShelf). Jedes Homebrew steuert seine eigenen Informationen und Befehle bei; der Agent veröffentlicht die der Konsole selbst von allein.
 
-Du brauchst einen MQTT-Broker (die Mosquitto-App von Home Assistant genügt), die [Boréale-Integration](https://github.com/JigSawFr/boreale-ha) in Home Assistant und Atmosphère auf der Konsole (der Agent ist ein Sysmodul).
+Du brauchst einen MQTT-Broker (die Mosquitto-App von Home Assistant genügt), die [Boréale-Integration](https://github.com/boreale-labs/boreale-ha) in Home Assistant und Atmosphère auf der Konsole (der Agent ist ein Sysmodul).
 
 ## Was in Home Assistant erscheint
 

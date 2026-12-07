@@ -39,7 +39,7 @@ const KEPT_DB = keptDatabase(DATA, location.pathname);
 // config.json's schema (config::SCHEMA in source/util/config.hpp).
 const CONFIG_SCHEMA = 1;
 // Where a report goes without build.json (a local build).
-const REPO = 'JigSawFr/PlayShelf';
+const REPO = 'boreale-labs/PlayShelf';
 // Reports open an issue on GitHub: none until PlayShelf has a release and its
 // issues, so the button says "soon", like the site's footer (whatever has no
 // release is shown as coming soon on Boréale's sites).

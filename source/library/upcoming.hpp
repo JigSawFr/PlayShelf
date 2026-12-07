@@ -1,6 +1,6 @@
 // upcoming — the games still to come out and how many people follow each,
 // from upcoming.json (made every week by Atlas,
-// https://github.com/JigSawFr/Atlas, from the eShop's dates and IGDB's
+// https://github.com/boreale-labs/Atlas, from the eShop's dates and IGDB's
 // follows): Home's "Coming soon" row, the games titledb lacks and the
 // order of the others.
 //

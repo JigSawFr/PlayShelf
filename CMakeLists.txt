@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-# Aurore (JigSawFr/Aurore, main) lives in library/aurore as a git submodule:
+# Aurore (boreale-labs/Aurore, main) lives in library/aurore as a git submodule:
 # xfangfang/borealis renamed, with our fixes and some from its other forks.
 set(AURORE_LIBRARY ${CMAKE_CURRENT_SOURCE_DIR}/library/aurore/library)
 
@@ -34,7 +34,7 @@ endif ()
 # AURORE_HOT_RELOAD…; docs/environment.md in Aurore). -DAURORE_DEV_TOOLS=AUTO
 # leaves them out of a release build again.
 # Its window is SDL3's, Aurore's default on the desktop
-# (JigSawFr/Aurore#92); -DAURORE_WINDOW=GLFW builds the GLFW one.
+# (boreale-labs/Aurore#92); -DAURORE_WINDOW=GLFW builds the GLFW one.
 if (AURORE_PLATFORM STREQUAL "DESKTOP" AND NOT PLAYSHELF_WEB)
     set(AURORE_DEV_TOOLS ON CACHE STRING "")
 endif ()
@@ -104,7 +104,7 @@ if (PLATFORM_SWITCH AND USE_DEKO3D)
     endif ()
 endif ()
 
-# The Lantern client (JigSawFr/lantern-sdk, a submodule in library/lantern-sdk):
+# The Lantern client (boreale-labs/lantern-sdk, a submodule in library/lantern-sdk):
 # the protocol's whole client, built from its sources with PlayShelf's
 # toolchain. Its TLS transport depends on the platform: mbedTLS over the
 # console's sockets on the Switch (devkitPro's switch-mbedtls), libcurl on a
@@ -195,7 +195,7 @@ list(APPEND PLAYSHELF_LIBS playshelf_lz4)
 # Sources: UI (C++) + service layer. The real service layer (source/core/*.c)
 # talks to libnx and is Switch-only; the desktop build swaps in the simulated
 # backend from source/kit/sim/ so the UI can be run and screenshotted on a PC.
-# The kit (JigSawFr/boreale-kit, a submodule in library/boreale-kit) is built from
+# The kit (boreale-labs/boreale-kit, a submodule in library/boreale-kit) is built from
 # its sources with PlayShelf's toolchain and flags, as the sources of source/kit are.
 set(BOREALE_KIT ${CMAKE_CURRENT_SOURCE_DIR}/library/boreale-kit/source)
 file(GLOB_RECURSE PLAYSHELF_SRC CONFIGURE_DEPENDS source/*.cpp source/*.c ${BOREALE_KIT}/*.cpp ${BOREALE_KIT}/*.c)
@@ -214,7 +214,7 @@ else ()
                               ${BOREALE_KIT}/core/write_guard.c)
 endif ()
 
-# What the Boréale homebrews share (JigSawFr/boreale-link, a submodule in
+# What the Boréale homebrews share (boreale-labs/boreale-link, a submodule in
 # library/boreale-link): the registry of the homebrews installed, the
 # shared bell's files, the games' icons and names and the look they share,
 # the flat files and the JSON they are written in.
