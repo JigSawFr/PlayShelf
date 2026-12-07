@@ -131,7 +131,7 @@ void set_open_route(int argc, char** argv)
     klog::debug("app", "{} argument(s), open route \"{}\"", argc, s_open_route);
 }
 
-const char* repo_url()         { return "https://github.com/JigSawFr/PlayShelf"; }
+const char* repo_url()         { return "https://github.com/boreale-labs/PlayShelf"; }
 
 std::string doc_url(const std::string& page, const std::string& anchor)
 {

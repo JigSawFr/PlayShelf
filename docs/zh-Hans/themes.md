@@ -18,7 +18,7 @@ PlayShelf 的所有颜色都取自它的主题：先是浅色或深色主题，�
   | 紫水晶 | 浅色和深色 | 紫罗兰色，随所选主题变化 |
   | 沙色 | 浅色 | 暖色的纸张，陶土色的强调色 |
   | 冬季、情人节、农历新年、春季、夏季、秋季、万圣节、圣诞节、跨年夜 | 浅色和深色 | 每个季节和节日各一套：冰霜与银色、玫瑰、红漆与金色、樱花、大海与日落、枫叶、紫色夜晚中的南瓜、松树与金色、午夜与香槟 |
-  | 随季节变化 | 浅色和深色 | 按日历取当天适用的那一套：10 月 17 日起是万圣节，12 月是圣诞节，依此类推。它会自行切换：在一个季节或节日开始的那天，各个画面会在午夜，或主机一醒来，就采用它的配色。季节以北半球为准；Aurore 的[主题指南](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons)（英文）列出了确切的日期 |
+  | 随季节变化 | 浅色和深色 | 按日历取当天适用的那一套：10 月 17 日起是万圣节，12 月是圣诞节，依此类推。它会自行切换：在一个季节或节日开始的那天，各个画面会在午夜，或主机一醒来，就采用它的配色。季节以北半球为准；Aurore 的[主题指南](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-seasons)（英文）列出了确切的日期 |
 
 - 你自己的主题（见下文），以它们的名称显示。
 
@@ -70,9 +70,9 @@ danger = #ff6b6b
 
 - 颜色可以写成 `#rgb`、`#rrggbb`、`#rrggbbaa`、`rgb(r, g, b)` 或 `rgba(r, g, b, a)`（`a` 为 0 到 1）。
 - `[light]` 和 `[dark]` 段落存放只属于某一个主题的内容：两者都有时，文件会随*偏好设置 › 主题*变化。
-- `[colors]` 按键设置任意单个颜色（键的列表见 [Aurore 的主题指南](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)），例如 `cadran/text3` 表示最淡的文字，`aurore/sidebar/background` 表示侧栏。
+- `[colors]` 按键设置任意单个颜色（键的列表见 [Aurore 的主题指南](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#every-key)），例如 `cadran/text3` 表示最淡的文字，`aurore/sidebar/background` 表示侧栏。
 - `counterpart = other.theme`（或某套配色，如 `builtin:ocean`），用在只为一个主题制作的文件中：指向另一个主题对应的文件，在浅色或深色下呈现同样的外观。选择另一个主题时会切换到它。
-- `icon = moon` 是它的那一行在配色列表中显示的图案：`snowflake`、`heart`、`lantern`、`blossom`、`sun`、`wave`、`leaf`、`pumpkin`、`tree`、`firework`、`gem`、`dune`、`contrast`、`moon`、`bolt`、`sparkle`（默认），或 [Aurore 的图标](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format)中的任何其他图案。
+- `icon = moon` 是它的那一行在配色列表中显示的图案：`snowflake`、`heart`、`lantern`、`blossom`、`sun`、`wave`、`leaf`、`pumpkin`、`tree`、`firework`、`gem`、`dune`、`contrast`、`moon`、`bolt`、`sparkle`（默认），或 [Aurore 的图标](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-format)中的任何其他图案。
 - `background_image = picture.jpg` 在每个画面后面放一张图片；图片和使用它们的键见[下文](#主题文件夹和图片)。
 - `@include other.inc` 会在该位置读入文件夹中另一个文件的各行（把它命名为 `.inc`，这样它就不会出现在列表中）。
 - 以 `#` 开头的行是注释；后面的行覆盖前面的行。
@@ -143,7 +143,7 @@ config/playshelf/themes/
 | 键 | 作用 |
 |---|---|
 | `logo` | PlayShelf 在标题栏和“关于”中的标记，以及它在加载画面上的图标，适配到它们的方框中 |
-| `icon.<name>` | 各个画面的图标之一（`settings`、`info`、`gamepad`…：[名称列表](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)）；`icon.<name>.tint = true` 会绘制白色（或黑色）的形状，并采用图标当前的颜色 |
+| `icon.<name>` | 各个画面的图标之一（`settings`、`info`、`gamepad`…：[名称列表](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#logos-and-images)）；`icon.<name>.tint = true` 会绘制白色（或黑色）的形状，并采用图标当前的颜色 |
 | `image.playshelf/cover/placeholder` | 没有封面的游戏的图片（[PlayShelf 自带的图片](#playshelf-自带的图片)） |
 | `preview` | 主题在配色列表中的缩略图，取代它的颜色色板：一张方形图片，至少 72 × 72 |
 
@@ -159,7 +159,7 @@ config/playshelf/themes/
 | `particles_color` | 最多五种颜色，以逗号分隔（默认取自配色） |
 | `particles_speed`、`particles_layer` | 0.25 到 4 倍速；`back`（默认：在画面后面、卡片之间）或 `front`（在它们之上，更淡） |
 
-粒子遵循与季节配色相同的规则（见上文）：它们只在允许动态效果时才会移动，在*减少动态效果*下，或在*自动*下手持时都不会动，并在一分钟没有按任何按键后停下。Aurore 的[主题指南](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures)有每一个细节。
+粒子遵循与季节配色相同的规则（见上文）：它们只在允许动态效果时才会移动，在*减少动态效果*下，或在*自动*下手持时都不会动，并在一分钟没有按任何按键后停下。Aurore 的[主题指南](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures)有每一个细节。
 
 ### PlayShelf 自带的图片
 
@@ -173,7 +173,7 @@ config/playshelf/themes/
 
 ### 一个示例：Nightfall
 
-PlayShelf 的仓库中有一个完整的主题文件夹，一片月光下的夜空和黎明：[`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall)。它的图片由 `tools/make_example_theme.py` 绘制，每张几十 KB：
+PlayShelf 的仓库中有一个完整的主题文件夹，一片月光下的夜空和黎明：[`docs/examples/themes/nightfall`](https://github.com/boreale-labs/PlayShelf/tree/main/docs/examples/themes/nightfall)。它的图片由 `tools/make_example_theme.py` 绘制，每张几十 KB：
 
 ```
 nightfall/

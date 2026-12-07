@@ -1,6 +1,6 @@
 // reach — where a game is read: for each of the best known games, its share
 // of the readers of its Wikipedia pages in each language, from reach.json
-// (made every day by Atlas, https://github.com/JigSawFr/Atlas, with the
+// (made every day by Atlas, https://github.com/boreale-labs/Atlas, with the
 // trends): Home's "Popular in your language" row.
 //
 // Plain C++ for the host tests (tests/library_reach).

@@ -17,7 +17,7 @@ PlayShelf draws every colour from its theme: the light or dark theme, then a **p
   | Amethyst | light and dark | Violet, following the theme chosen |
   | Sand | light | Warm paper, a terracotta accent |
   | Winter, Valentine's Day, Lunar New Year, Spring, Summer, Autumn, Halloween, Christmas, New Year's Eve | light and dark | One for each season and feast: frost and silver, rose, red lacquer and gold, cherry blossoms, sea and sunset, maple, pumpkin on a violet night, pine and gold, midnight and champagne |
-  | Seasonal | light and dark | The one of the day, by the calendar: Halloween from 17 October, Christmas in December, and so on. It changes by itself: the day a season or a feast begins, the screens take its palette at midnight, or as soon as the console wakes up. The seasons are the northern hemisphere's; Aurore's [theme guide](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons) has the exact days |
+  | Seasonal | light and dark | The one of the day, by the calendar: Halloween from 17 October, Christmas in December, and so on. It changes by itself: the day a season or a feast begins, the screens take its palette at midnight, or as soon as the console wakes up. The seasons are the northern hemisphere's; Aurore's [theme guide](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-seasons) has the exact days |
 
 - Your own themes (below), by their names.
 
@@ -69,9 +69,9 @@ danger = #ff6b6b
 
 - Colours are written `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` or `rgba(r, g, b, a)` (`a` from 0 to 1).
 - `[light]` and `[dark]` sections hold what is for one theme only: with both, the file follows *Preferences › Theme*.
-- `[colors]` sets any single colour by its key (the list is in [Aurore's guide to themes](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)), such as `cadran/text3` for the quietest text or `aurore/sidebar/background` for the sidebar.
+- `[colors]` sets any single colour by its key (the list is in [Aurore's guide to themes](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#every-key)), such as `cadran/text3` for the quietest text or `aurore/sidebar/background` for the sidebar.
 - `counterpart = other.theme` (or a palette, `builtin:ocean`), in a file made for one theme only: the file with the other theme, the same look in light or dark. Choosing the other theme switches to it.
-- `icon = moon` is the motif its row shows in the palette list: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (the default), or any other of [Aurore's icons](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format).
+- `icon = moon` is the motif its row shows in the palette list: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (the default), or any other of [Aurore's icons](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-format).
 - `background_image = picture.jpg` puts a picture behind every screen; pictures and the keys that use them are [below](#theme-folders-and-pictures).
 - `@include other.inc` reads the lines of another file of the folder at that place (name it `.inc`, so that it is not listed).
 - Lines starting with `#` are comments; a later line wins over an earlier one.
@@ -142,7 +142,7 @@ A busy or bright picture wants a stronger veil (0.5 to 0.7). The session's log w
 | Key | What |
 |---|---|
 | `logo` | PlayShelf's mark in the header and on About, and its icon on the loading screen, fitted in their square |
-| `icon.<name>` | One of the icons of the screens (`settings`, `info`, `gamepad`…: [the names](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` draws a white (or black) shape in the icon's colour of the moment |
+| `icon.<name>` | One of the icons of the screens (`settings`, `info`, `gamepad`…: [the names](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` draws a white (or black) shape in the icon's colour of the moment |
 | `image.playshelf/cover/placeholder` | The picture of a game without a cover ([PlayShelf's own pictures](#playshelfs-own-pictures)) |
 | `preview` | The theme's thumbnail in the palette list, instead of the swatch of its colours: a square picture, 72 × 72 at least |
 
@@ -158,7 +158,7 @@ A busy or bright picture wants a stronger veil (0.5 to 0.7). The session's log w
 | `particles_color` | Up to five colours, separated by commas (from the palette by default) |
 | `particles_speed`, `particles_layer` | 0.25 to 4 times as fast; `back` (the default: behind the screens, between the cards) or `front` (over them, fainter) |
 
-Particles follow the same rules as the seasonal palettes' (above): they only move while motion is allowed, never with *Reduced motion* or in hand on *Automatic*, and stop after a minute without a button pressed. Aurore's [guide to themes](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) has every detail.
+Particles follow the same rules as the seasonal palettes' (above): they only move while motion is allowed, never with *Reduced motion* or in hand on *Automatic*, and stop after a minute without a button pressed. Aurore's [guide to themes](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) has every detail.
 
 ### PlayShelf's own pictures
 
@@ -172,7 +172,7 @@ The theme's `logo` takes the place of PlayShelf's mark in the header and on Abou
 
 ### An example: Nightfall
 
-A complete theme folder, a moonlit sky at night and at dawn, is in PlayShelf's repository: [`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall). Its pictures are drawn by `tools/make_example_theme.py`, a few tens of KB each:
+A complete theme folder, a moonlit sky at night and at dawn, is in PlayShelf's repository: [`docs/examples/themes/nightfall`](https://github.com/boreale-labs/PlayShelf/tree/main/docs/examples/themes/nightfall). Its pictures are drawn by `tools/make_example_theme.py`, a few tens of KB each:
 
 ```
 nightfall/

@@ -18,7 +18,7 @@ PlayShelf はすべての色をテーマから取ります。ライトまたは�
   | アメジスト | ライトとダーク | 紫。選んだテーマに従います |
   | サンド | ライト | 温かみのある紙の色に、テラコッタのアクセント |
   | 冬、バレンタインデー、旧正月、春、夏、秋、ハロウィン、クリスマス、大みそか | ライトとダーク | 季節や行事ごとに 1 つずつ：霜と銀、バラ色、赤い漆と金、桜、海と夕焼け、もみじ、紫の夜のかぼちゃ、もみの木と金、真夜中とシャンパン |
-  | 季節に合わせて | ライトとダーク | カレンダーに合わせて、その日のもの：10 月 17 日からはハロウィン、12 月はクリスマス、というように。自動で切り替わります。季節や行事が始まる日の午前 0 時、または本体がスリープから戻ったときすぐに、画面がそのパレットに変わります。季節は北半球のものです。正確な日付は Aurore の[テーマのガイド](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons)にあります |
+  | 季節に合わせて | ライトとダーク | カレンダーに合わせて、その日のもの：10 月 17 日からはハロウィン、12 月はクリスマス、というように。自動で切り替わります。季節や行事が始まる日の午前 0 時、または本体がスリープから戻ったときすぐに、画面がそのパレットに変わります。季節は北半球のものです。正確な日付は Aurore の[テーマのガイド](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-seasons)にあります |
 
 - 自分のテーマ（下記）。その名前で表示されます。
 
@@ -70,9 +70,9 @@ danger = #ff6b6b
 
 - 色は `#rgb`、`#rrggbb`、`#rrggbbaa`、`rgb(r, g, b)`、`rgba(r, g, b, a)`（`a` は 0 から 1）で書きます。
 - `[light]` と `[dark]` のセクションには、一方のテーマだけに適用するものを書きます。両方あるときは、ファイルは *オプション › テーマ* に従います。
-- `[colors]` では、キーを指定して 1 色ずつ設定します（一覧は [Aurore のテーマのガイド](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)にあります）。たとえば、いちばん控えめな文字の `cadran/text3`、サイドバーの `aurore/sidebar/background` です。
+- `[colors]` では、キーを指定して 1 色ずつ設定します（一覧は [Aurore のテーマのガイド](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#every-key)にあります）。たとえば、いちばん控えめな文字の `cadran/text3`、サイドバーの `aurore/sidebar/background` です。
 - `counterpart = other.theme`（またはパレット、`builtin:ocean`）は、一方のテーマ専用のファイルで使います。もう一方のテーマ用のファイルで、ライトでもダークでも同じ見た目になります。もう一方のテーマを選ぶと、そちらに切り替わります。
-- `icon = moon` は、パレット一覧のその行に表示されるモチーフです。`snowflake`、`heart`、`lantern`、`blossom`、`sun`、`wave`、`leaf`、`pumpkin`、`tree`、`firework`、`gem`、`dune`、`contrast`、`moon`、`bolt`、`sparkle`（初期設定）、またはそのほかの [Aurore のアイコン](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format)のどれかです。
+- `icon = moon` は、パレット一覧のその行に表示されるモチーフです。`snowflake`、`heart`、`lantern`、`blossom`、`sun`、`wave`、`leaf`、`pumpkin`、`tree`、`firework`、`gem`、`dune`、`contrast`、`moon`、`bolt`、`sparkle`（初期設定）、またはそのほかの [Aurore のアイコン](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-format)のどれかです。
 - `background_image = picture.jpg` は、すべての画面の後ろに画像を置きます。画像とそれを使うキーは[下記](#テーマフォルダーと画像)にあります。
 - `@include other.inc` は、その位置に、フォルダー内の別のファイルの行を読み込みます（一覧に出ないよう、名前は `.inc` にします）。
 - `#` で始まる行はコメントです。あとの行が前の行より優先されます。
@@ -143,7 +143,7 @@ config/playshelf/themes/
 | キー | 内容 |
 |---|---|
 | `logo` | ヘッダーと情報画面の PlayShelf のマークと、読み込み画面のアイコン。四角の枠に合わせて表示されます |
-| `icon.<name>` | 画面のアイコンの 1 つ（`settings`、`info`、`gamepad`…：[名前の一覧](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)）。`icon.<name>.tint = true` にすると、白（または黒）の形が、そのときのアイコンの色で描かれます |
+| `icon.<name>` | 画面のアイコンの 1 つ（`settings`、`info`、`gamepad`…：[名前の一覧](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#logos-and-images)）。`icon.<name>.tint = true` にすると、白（または黒）の形が、そのときのアイコンの色で描かれます |
 | `image.playshelf/cover/placeholder` | カバーのないゲームの画像（[PlayShelf 独自の画像](#playshelf-独自の画像)） |
 | `preview` | 色のサンプルの代わりに、パレット一覧に表示するテーマのサムネイル：正方形の画像、72 × 72 以上 |
 
@@ -159,7 +159,7 @@ config/playshelf/themes/
 | `particles_color` | カンマ区切りで最大 5 色（初期設定はパレットの色） |
 | `particles_speed`、`particles_layer` | 0.25 から 4 倍の速さ。`back`（初期設定：画面の後ろ、カードの間）または `front`（画面の上、より薄く） |
 
-パーティクルには、季節のパレット（上記）と同じ規則が適用されます。動きが許されているときだけ動き、*動きを減らす* のときや、*自動* で本体を手に持っているときは動かず、ボタンを押さずに 1 分たつと止まります。詳しくは、Aurore の[テーマのガイド](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures)を参照してください。
+パーティクルには、季節のパレット（上記）と同じ規則が適用されます。動きが許されているときだけ動き、*動きを減らす* のときや、*自動* で本体を手に持っているときは動かず、ボタンを押さずに 1 分たつと止まります。詳しくは、Aurore の[テーマのガイド](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures)を参照してください。
 
 ### PlayShelf 独自の画像
 
@@ -173,7 +173,7 @@ config/playshelf/themes/
 
 ### 例：Nightfall
 
-月明かりの夜空を、夜と夜明けで描いた完全なテーマフォルダーが、PlayShelf のリポジトリにあります：[`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall)。画像は `tools/make_example_theme.py` で描かれ、それぞれ数十 KB です。
+月明かりの夜空を、夜と夜明けで描いた完全なテーマフォルダーが、PlayShelf のリポジトリにあります：[`docs/examples/themes/nightfall`](https://github.com/boreale-labs/PlayShelf/tree/main/docs/examples/themes/nightfall)。画像は `tools/make_example_theme.py` で描かれ、それぞれ数十 KB です。
 
 ```
 nightfall/

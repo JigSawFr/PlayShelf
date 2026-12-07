@@ -18,7 +18,7 @@ PlayShelf holt jede Farbe aus seinem Design: dem hellen oder dunklen Design, dan
   | Amethyst | hell und dunkel | Violett, passend zum gewählten Design |
   | Sand | hell | Warmes Papier, ein Terrakotta-Akzent |
   | Winter, Valentinstag, Mondneujahr, Frühling, Sommer, Herbst, Halloween, Weihnachten, Silvester | hell und dunkel | Eine für jede Jahreszeit und jedes Fest: Frost und Silber, Rosé, roter Lack und Gold, Kirschblüten, Meer und Sonnenuntergang, Ahorn, Kürbis in einer violetten Nacht, Tanne und Gold, Mitternacht und Champagner |
-  | Saisonal | hell und dunkel | Die des Tages, nach dem Kalender: Halloween ab dem 17. Oktober, Weihnachten im Dezember und so weiter. Sie wechselt von allein: An dem Tag, an dem eine Jahreszeit oder ein Fest beginnt, übernehmen die Bildschirme ihre Palette um Mitternacht oder sobald die Konsole aufwacht. Die Jahreszeiten sind die der Nordhalbkugel; die [Design-Anleitung](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons) von Aurore nennt die genauen Tage |
+  | Saisonal | hell und dunkel | Die des Tages, nach dem Kalender: Halloween ab dem 17. Oktober, Weihnachten im Dezember und so weiter. Sie wechselt von allein: An dem Tag, an dem eine Jahreszeit oder ein Fest beginnt, übernehmen die Bildschirme ihre Palette um Mitternacht oder sobald die Konsole aufwacht. Die Jahreszeiten sind die der Nordhalbkugel; die [Design-Anleitung](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-seasons) von Aurore nennt die genauen Tage |
 
 - Deine eigenen Designs (unten), unter ihrem Namen.
 
@@ -70,9 +70,9 @@ danger = #ff6b6b
 
 - Farben werden als `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` oder `rgba(r, g, b, a)` geschrieben (`a` von 0 bis 1).
 - Die Abschnitte `[light]` und `[dark]` enthalten, was nur für ein Design gilt: Mit beiden folgt die Datei *Optionen › Design*.
-- `[colors]` setzt jede einzelne Farbe über ihren Schlüssel (die Liste steht in [Aurores Design-Anleitung](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)), etwa `cadran/text3` für den leisesten Text oder `aurore/sidebar/background` für die Seitenleiste.
+- `[colors]` setzt jede einzelne Farbe über ihren Schlüssel (die Liste steht in [Aurores Design-Anleitung](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#every-key)), etwa `cadran/text3` für den leisesten Text oder `aurore/sidebar/background` für die Seitenleiste.
 - `counterpart = other.theme` (oder eine Palette, `builtin:ocean`), in einer Datei, die nur für ein Design gemacht ist: die Datei mit dem anderen Design, derselbe Look in Hell oder Dunkel. Das andere Design zu wählen schaltet darauf um.
-- `icon = moon` ist das Motiv, das seine Zeile in der Palettenliste zeigt: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (der Standard) oder jedes andere der [Icons von Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format).
+- `icon = moon` ist das Motiv, das seine Zeile in der Palettenliste zeigt: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (der Standard) oder jedes andere der [Icons von Aurore](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-format).
 - `background_image = picture.jpg` legt ein Bild hinter jeden Bildschirm; Bilder und die Schlüssel, die sie nutzen, stehen [unten](#designordner-und-bilder).
 - `@include other.inc` liest die Zeilen einer anderen Datei des Ordners an dieser Stelle (nenne sie `.inc`, damit sie nicht aufgelistet wird).
 - Zeilen, die mit `#` beginnen, sind Kommentare; eine spätere Zeile gewinnt gegen eine frühere.
@@ -143,7 +143,7 @@ Ein unruhiges oder helles Bild braucht einen stärkeren Schleier (0.5 bis 0.7). 
 | Schlüssel | Was |
 |---|---|
 | `logo` | Das Zeichen von PlayShelf in der Kopfzeile und auf Info und sein Icon auf dem Ladebildschirm, eingepasst in ihr Quadrat |
-| `icon.<name>` | Eines der Icons der Bildschirme (`settings`, `info`, `gamepad` …: [die Namen](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` zeichnet eine weiße (oder schwarze) Form in der Farbe, die das Icon gerade hat |
+| `icon.<name>` | Eines der Icons der Bildschirme (`settings`, `info`, `gamepad` …: [die Namen](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` zeichnet eine weiße (oder schwarze) Form in der Farbe, die das Icon gerade hat |
 | `image.playshelf/cover/placeholder` | Das Bild eines Spiels ohne Cover ([Eigene Bilder von PlayShelf](#eigene-bilder-von-playshelf)) |
 | `preview` | Die Vorschau des Designs in der Palettenliste statt des Farbmusters: ein quadratisches Bild, mindestens 72 × 72 |
 
@@ -159,7 +159,7 @@ Ein unruhiges oder helles Bild braucht einen stärkeren Schleier (0.5 bis 0.7). 
 | `particles_color` | Bis zu fünf Farben, durch Kommas getrennt (standardmäßig aus der Palette) |
 | `particles_speed`, `particles_layer` | 0.25 bis 4 mal so schnell; `back` (der Standard: hinter den Bildschirmen, zwischen den Karten) oder `front` (darüber, blasser) |
 
-Partikel folgen denselben Regeln wie die der saisonalen Paletten (oben): Sie bewegen sich nur, solange Bewegung erlaubt ist, nie mit *Weniger Bewegung* oder in der Hand auf *Automatisch*, und halten nach einer Minute ohne Tastendruck an. Die [Design-Anleitung](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) von Aurore hat jedes Detail.
+Partikel folgen denselben Regeln wie die der saisonalen Paletten (oben): Sie bewegen sich nur, solange Bewegung erlaubt ist, nie mit *Weniger Bewegung* oder in der Hand auf *Automatisch*, und halten nach einer Minute ohne Tastendruck an. Die [Design-Anleitung](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) von Aurore hat jedes Detail.
 
 ### Eigene Bilder von PlayShelf
 
@@ -173,7 +173,7 @@ Das `logo` des Designs ersetzt das Zeichen von PlayShelf in der Kopfzeile und au
 
 ### Ein Beispiel: Nightfall
 
-Ein vollständiger Designordner, ein mondbeschienener Himmel bei Nacht und bei Morgengrauen, liegt im Repository von PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall). Seine Bilder werden von `tools/make_example_theme.py` gezeichnet, jedes einige zehn KB groß:
+Ein vollständiger Designordner, ein mondbeschienener Himmel bei Nacht und bei Morgengrauen, liegt im Repository von PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/boreale-labs/PlayShelf/tree/main/docs/examples/themes/nightfall). Seine Bilder werden von `tools/make_example_theme.py` gezeichnet, jedes einige zehn KB groß:
 
 ```
 nightfall/

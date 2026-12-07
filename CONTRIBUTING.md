@@ -5,7 +5,7 @@ Thanks for helping! This page is the map; each subject has a page of its own und
 ## In short
 
 ```sh
-git clone --recursive https://github.com/JigSawFr/PlayShelf && cd PlayShelf
+git clone --recursive https://github.com/boreale-labs/PlayShelf && cd PlayShelf
 make test        # the host tests: gcc, g++, cmake, zlib headers, no devkitPro
 make desktop     # the real UI against a simulated console and a demo: X11, Wayland and D-Bus dev packages, Playwright
 make dist        # playshelf.zip for the SD card: devkitPro's switch-dev
@@ -29,7 +29,7 @@ Then a pull request with a conventional title and a scope (`fix(install): …`),
 
 The settings file: [`docs/config.md`](docs/config.md).
 
-The icon, the mark, `icon.jpg`, the loading screen's wordmarks (`resources/img/`), the simulator's icons (`images/`), the README's banner and the social preview come from Boréale's brand kit (`branding/playshelf/` in [JigSawFr/boreale](https://github.com/JigSawFr/boreale/tree/main/branding), copied by its `tools/sync_branding.py`): change them there.
+The icon, the mark, `icon.jpg`, the loading screen's wordmarks (`resources/img/`), the simulator's icons (`images/`), the README's banner and the social preview come from Boréale's brand kit (`branding/playshelf/` in [boreale-labs/boreale](https://github.com/boreale-labs/boreale/tree/main/branding), copied by its `tools/sync_branding.py`): change them there.
 
 ## What PlayShelf will not do
 

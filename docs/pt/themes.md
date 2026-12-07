@@ -18,7 +18,7 @@ O PlayShelf tira todas as cores do seu tema: o tema claro ou escuro e, por cima,
   | Ametista | claro e escuro | Violeta, conforme o tema escolhido |
   | Areia | claro | Papel quente, um destaque cor de terracota |
   | Inverno, Dia dos Namorados, Ano Novo Lunar, Primavera, Verão, Outono, Halloween, Natal, Passagem de ano | claro e escuro | Uma para cada estação e festividade: gelo e prata, rosa, laca vermelha e ouro, flores de cerejeira, mar e pôr do sol, bordo, abóbora numa noite violeta, pinheiro e ouro, meia-noite e champanhe |
-  | Conforme a estação | claro e escuro | A do dia, segundo o calendário: Halloween a partir de 17 de outubro, Natal em dezembro, e assim por diante. Muda sozinha: no dia em que começa uma estação ou uma festividade, os ecrãs adotam a sua paleta à meia-noite, ou assim que a consola acorda. As estações são as do hemisfério norte; o [guia de temas](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons) do Aurore tem os dias exatos |
+  | Conforme a estação | claro e escuro | A do dia, segundo o calendário: Halloween a partir de 17 de outubro, Natal em dezembro, e assim por diante. Muda sozinha: no dia em que começa uma estação ou uma festividade, os ecrãs adotam a sua paleta à meia-noite, ou assim que a consola acorda. As estações são as do hemisfério norte; o [guia de temas](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-seasons) do Aurore tem os dias exatos |
 
 - Os seus próprios temas (abaixo), pelos seus nomes.
 
@@ -70,9 +70,9 @@ danger = #ff6b6b
 
 - As cores escrevem-se `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` ou `rgba(r, g, b, a)` (`a` de 0 a 1).
 - As secções `[light]` e `[dark]` contêm o que é só para um tema: com ambas, o ficheiro segue *Preferências › Tema*.
-- `[colors]` define qualquer cor isolada pela sua chave (a lista está no [guia de temas do Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)), como `cadran/text3` para o texto mais discreto ou `aurore/sidebar/background` para a barra lateral.
+- `[colors]` define qualquer cor isolada pela sua chave (a lista está no [guia de temas do Aurore](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#every-key)), como `cadran/text3` para o texto mais discreto ou `aurore/sidebar/background` para a barra lateral.
 - `counterpart = other.theme` (ou uma paleta, `builtin:ocean`), num ficheiro feito para um só tema: o ficheiro com o outro tema, o mesmo aspeto em claro ou escuro. Escolher o outro tema passa para ele.
-- `icon = moon` é o motivo que a sua linha mostra na lista de paletas: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (o predefinido), ou qualquer outro dos [ícones do Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format).
+- `icon = moon` é o motivo que a sua linha mostra na lista de paletas: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (o predefinido), ou qualquer outro dos [ícones do Aurore](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-format).
 - `background_image = picture.jpg` põe uma imagem atrás de cada ecrã; as imagens e as chaves que as usam estão [abaixo](#pastas-de-tema-e-imagens).
 - `@include other.inc` lê as linhas de outro ficheiro da pasta nesse ponto (chame-lhe `.inc`, para que não seja listado).
 - As linhas que começam por `#` são comentários; uma linha posterior prevalece sobre uma anterior.
@@ -143,7 +143,7 @@ Uma imagem carregada ou clara pede um véu mais forte (0,5 a 0,7). O registo da 
 | Chave | O quê |
 |---|---|
 | `logo` | A marca do PlayShelf no cabeçalho e em Sobre, e o seu ícone no ecrã de carregamento, ajustados ao seu quadrado |
-| `icon.<name>` | Um dos ícones dos ecrãs (`settings`, `info`, `gamepad`…: [os nomes](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` desenha uma forma branca (ou preta) na cor do momento do ícone |
+| `icon.<name>` | Um dos ícones dos ecrãs (`settings`, `info`, `gamepad`…: [os nomes](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` desenha uma forma branca (ou preta) na cor do momento do ícone |
 | `image.playshelf/cover/placeholder` | A imagem de um jogo sem capa ([as imagens do próprio PlayShelf](#as-imagens-do-próprio-playshelf)) |
 | `preview` | A miniatura do tema na lista de paletas, em vez da amostra das suas cores: uma imagem quadrada, de 72 × 72 pelo menos |
 
@@ -159,7 +159,7 @@ Uma imagem carregada ou clara pede um véu mais forte (0,5 a 0,7). O registo da 
 | `particles_color` | Até cinco cores, separadas por vírgulas (da paleta por predefinição) |
 | `particles_speed`, `particles_layer` | 0,25 a 4 vezes mais depressa; `back` (o predefinido: atrás dos ecrãs, entre os cartões) ou `front` (sobre eles, mais esbatidas) |
 
-As partículas seguem as mesmas regras que as das paletas sazonais (acima): só se movem enquanto o movimento é permitido, nunca com *Menos movimento* ou na mão em *Automático*, e param passado um minuto sem premir um botão. O [guia de temas](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) do Aurore tem todos os pormenores.
+As partículas seguem as mesmas regras que as das paletas sazonais (acima): só se movem enquanto o movimento é permitido, nunca com *Menos movimento* ou na mão em *Automático*, e param passado um minuto sem premir um botão. O [guia de temas](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) do Aurore tem todos os pormenores.
 
 ### As imagens do próprio PlayShelf
 
@@ -173,7 +173,7 @@ O `logo` do tema ocupa o lugar da marca do PlayShelf no cabeçalho e em Sobre, e
 
 ### Um exemplo: Nightfall
 
-Uma pasta de tema completa, um céu enluarado de noite e ao amanhecer, está no repositório do PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall). As suas imagens são desenhadas por `tools/make_example_theme.py`, algumas dezenas de KB cada:
+Uma pasta de tema completa, um céu enluarado de noite e ao amanhecer, está no repositório do PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/boreale-labs/PlayShelf/tree/main/docs/examples/themes/nightfall). As suas imagens são desenhadas por `tools/make_example_theme.py`, algumas dezenas de KB cada:
 
 ```
 nightfall/

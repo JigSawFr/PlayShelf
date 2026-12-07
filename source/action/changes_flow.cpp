@@ -19,7 +19,7 @@ namespace changes_flow
 namespace
 {
 constexpr const char* NAME = "changes.json";   // at the root of Atlas' data branch
-constexpr const char* BASE = "https://cdn.jsdelivr.net/gh/JigSawFr/Atlas@data/";
+constexpr const char* BASE = "https://cdn.jsdelivr.net/gh/boreale-labs/Atlas@data/";
 constexpr size_t      MAX_BYTES = 1024 * 1024;
 constexpr long        KEEP = 24 * 3600;       // fetched again a day after
 constexpr long        STALE = 2 * 24 * 3600;  // a cached file older is not shown: old news

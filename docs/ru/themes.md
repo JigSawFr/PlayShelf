@@ -18,7 +18,7 @@ PlayShelf берёт каждый цвет из своей темы: светл�
   | Amethyst | светлая и тёмная | Фиолетовый, следует выбранной теме |
   | Sand | светлая | Тёплая бумага, терракотовый акцент |
   | Winter, Valentine's Day, Lunar New Year, Spring, Summer, Autumn, Halloween, Christmas, New Year's Eve | светлая и тёмная | По одной на каждое время года и праздник: иней и серебро, роза, красный лак и золото, цветущая вишня, море и закат, клён, тыква в фиолетовой ночи, сосна и золото, полночь и шампанское |
-  | Seasonal | светлая и тёмная | Палитра дня по календарю: Halloween с 17 октября, Christmas в декабре и так далее. Она меняется сама: в день, когда начинается сезон или праздник, экраны принимают её палитру в полночь или как только консоль просыпается. Времена года — для северного полушария; точные дни есть в [руководстве по темам](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-seasons) Aurore |
+  | Seasonal | светлая и тёмная | Палитра дня по календарю: Halloween с 17 октября, Christmas в декабре и так далее. Она меняется сама: в день, когда начинается сезон или праздник, экраны принимают её палитру в полночь или как только консоль просыпается. Времена года — для северного полушария; точные дни есть в [руководстве по темам](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-seasons) Aurore |
 
 - Ваши собственные темы (ниже), под их названиями.
 
@@ -70,9 +70,9 @@ danger = #ff6b6b
 
 - Цвета записываются как `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r, g, b)` или `rgba(r, g, b, a)` (`a` от 0 до 1).
 - Разделы `[light]` и `[dark]` содержат то, что относится только к одной теме: если есть оба, файл следует *Настройки › Тема*.
-- `[colors]` задаёт любой отдельный цвет по его ключу (список — в [руководстве по темам Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#every-key)), например `cadran/text3` для самого тихого текста или `aurore/sidebar/background` для боковой панели.
+- `[colors]` задаёт любой отдельный цвет по его ключу (список — в [руководстве по темам Aurore](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#every-key)), например `cadran/text3` для самого тихого текста или `aurore/sidebar/background` для боковой панели.
 - `counterpart = other.theme` (или палитра, `builtin:ocean`), в файле, сделанном только для одной темы: файл с другой темой, тот же вид в светлой или тёмной. Выбор другой темы переключает на него.
-- `icon = moon` — мотив, который показывает её строка в списке палитр: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (по умолчанию) или любой другой из [значков Aurore](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#the-format).
+- `icon = moon` — мотив, который показывает её строка в списке палитр: `snowflake`, `heart`, `lantern`, `blossom`, `sun`, `wave`, `leaf`, `pumpkin`, `tree`, `firework`, `gem`, `dune`, `contrast`, `moon`, `bolt`, `sparkle` (по умолчанию) или любой другой из [значков Aurore](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#the-format).
 - `background_image = picture.jpg` кладёт картинку позади каждого экрана; картинки и использующие их ключи — [ниже](#папки-тем-и-картинки).
 - `@include other.inc` читает строки другого файла папки на этом месте (назовите его `.inc`, чтобы он не попал в список).
 - Строки, начинающиеся с `#`, — комментарии; более поздняя строка побеждает более раннюю.
@@ -143,7 +143,7 @@ config/playshelf/themes/
 | Ключ | Что |
 |---|---|
 | `logo` | Знак PlayShelf в шапке и на вкладке «О программе» и его значок на экране загрузки, вписанные в свой квадрат |
-| `icon.<name>` | Один из значков экранов (`settings`, `info`, `gamepad`…: [названия](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` рисует белую (или чёрную) форму цветом значка в данный момент |
+| `icon.<name>` | Один из значков экранов (`settings`, `info`, `gamepad`…: [названия](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#logos-and-images)); `icon.<name>.tint = true` рисует белую (или чёрную) форму цветом значка в данный момент |
 | `image.playshelf/cover/placeholder` | Картинка игры без обложки ([собственные картинки PlayShelf](#собственные-картинки-playshelf)) |
 | `preview` | Миниатюра темы в списке палитр вместо образца её цветов: квадратная картинка, не меньше 72 × 72 |
 
@@ -159,7 +159,7 @@ config/playshelf/themes/
 | `particles_color` | До пяти цветов через запятую (по умолчанию из палитры) |
 | `particles_speed`, `particles_layer` | от 0.25 до 4 раз быстрее; `back` (по умолчанию: позади экранов, между карточками) или `front` (поверх них, бледнее) |
 
-Частицы подчиняются тем же правилам, что и у сезонных палитр (выше): они движутся, только пока движение разрешено, никогда — при *Меньше движения* или в руках при *Автоматически*, и останавливаются через минуту без нажатия кнопок. Все подробности — в [руководстве по темам](https://github.com/JigSawFr/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) Aurore.
+Частицы подчиняются тем же правилам, что и у сезонных палитр (выше): они движутся, только пока движение разрешено, никогда — при *Меньше движения* или в руках при *Автоматически*, и останавливаются через минуту без нажатия кнопок. Все подробности — в [руководстве по темам](https://github.com/boreale-labs/Aurore/blob/main/docs/themes.md#theme-folders-and-pictures) Aurore.
 
 ### Собственные картинки PlayShelf
 
@@ -173,7 +173,7 @@ config/playshelf/themes/
 
 ### Пример: Nightfall
 
-Полная папка темы, залитое луной небо ночью и на рассвете, лежит в репозитории PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/JigSawFr/PlayShelf/tree/main/docs/examples/themes/nightfall). Её картинки рисует `tools/make_example_theme.py`, по несколько десятков КБ каждая:
+Полная папка темы, залитое луной небо ночью и на рассвете, лежит в репозитории PlayShelf: [`docs/examples/themes/nightfall`](https://github.com/boreale-labs/PlayShelf/tree/main/docs/examples/themes/nightfall). Её картинки рисует `tools/make_example_theme.py`, по несколько десятков КБ каждая:
 
 ```
 nightfall/

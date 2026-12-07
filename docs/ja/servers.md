@@ -3,7 +3,7 @@
 
 PlayShelf は、コンピューターや NAS で自分で運用している、[Lantern](https://lantern.boreale.dev) に対応したライブラリサーバーからインストールします。サーバーのカタログを読み込み、そこからパッケージをダウンロードし、各パッケージをサーバーが示したサイズと SHA-256 で検証します。最大 16 台のサーバーを保存でき、それぞれに専用のアドレスを持てます。
 
-PlayShelf が話せるプロトコルは Lantern だけです。別のプロトコルのサーバー（AeroFoil、Ownfoil、JSON インデックス、Tinfoil のもの）には、Lantern として提供するブリッジが必要です：[lantern-bridge](https://github.com/JigSawFr/lantern-bridge)。
+PlayShelf が話せるプロトコルは Lantern だけです。別のプロトコルのサーバー（AeroFoil、Ownfoil、JSON インデックス、Tinfoil のもの）には、Lantern として提供するブリッジが必要です：[lantern-bridge](https://github.com/boreale-labs/lantern-bridge)。
 
 PlayShelf は、本体の識別情報をサーバーに送りません。
 

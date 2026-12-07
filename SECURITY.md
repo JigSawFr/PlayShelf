@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report privately through GitHub, from the repository's **Security** tab:
-[Report a vulnerability](https://github.com/JigSawFr/PlayShelf/security/advisories/new).
+[Report a vulnerability](https://github.com/boreale-labs/PlayShelf/security/advisories/new).
 That opens a private advisory visible only to you and the maintainer. Please do not open a
 public issue: PlayShelf holds the addresses and credentials of servers people run at home.
 

@@ -10,7 +10,7 @@ Che cosa fare quando un catalogo non si legge, un server non si trova, un downlo
 - **questa console non è abbinata al server**: abbinala di nuovo, dalla domanda che PlayShelf pone o dal profilo del server. Vedi [Abbinamento](servers.md#abbinamento).
 - **rifiutata (la chiave del server non è quella fissata)**: il server è stato reinstallato o ha ricevuto un altro certificato. Dimentica l'abbinamento nel profilo del server e abbina di nuovo, dopo aver confrontato la nuova chiave. Vedi [Certificati](servers.md#certificati).
 - **un altro server rispetto a quello che era stato abbinato**: l'indirizzo ora risponde con un altro server; controllalo, oppure abbina di nuovo.
-- **il server non parla Lantern**: l'indirizzo non è quello di un server Lantern. Un server di altro tipo ha bisogno di un [bridge](https://github.com/JigSawFr/lantern-bridge).
+- **il server non parla Lantern**: l'indirizzo non è quello di un server Lantern. Un server di altro tipo ha bisogno di un [bridge](https://github.com/boreale-labs/lantern-bridge).
 
 **Rileggi**, sotto il catalogo, lo legge di nuovo dal server.
 

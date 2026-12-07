@@ -3,7 +3,7 @@
 
 PlayShelf может сообщать [Home Assistant](https://www.home-assistant.io/), что он делает: сколько загрузок осталось, какая идёт, сколько свободно на SD-карте. Он делает это через **агент Boréale** — небольшую программу, которая работает в фоне на консоли и держит одно соединение с вашим MQTT-брокером для каждого homebrew Boréale (сегодня это PlayGuard и PlayShelf). Каждый homebrew добавляет к нему свою информацию и свои команды; агент сам публикует то, что относится к консоли.
 
-Вам нужны MQTT-брокер (подойдёт дополнение Mosquitto для Home Assistant), [интеграция Boréale](https://github.com/JigSawFr/boreale-ha) в Home Assistant и Atmosphère на консоли (агент — это sysmodule).
+Вам нужны MQTT-брокер (подойдёт дополнение Mosquitto для Home Assistant), [интеграция Boréale](https://github.com/boreale-labs/boreale-ha) в Home Assistant и Atmosphère на консоли (агент — это sysmodule).
 
 ## Что появляется в Home Assistant
 

@@ -1,6 +1,6 @@
 // The web simulator's page and the rule "liens sortants anonymes": the page
 // sends no referrer, a link to a third party has rel="noreferrer", one to
-// boreale.dev, *.boreale.dev or a repository of github.com/JigSawFr/ keeps the
+// boreale.dev, *.boreale.dev or a repository of github.com/boreale-labs/ or github.com/JigSawFr/ keeps the
 // origin alone (referrerpolicy="strict-origin"). `node --test tests/web_page/*.test.js`.
 'use strict';
 
@@ -13,7 +13,7 @@ const L = require('../../web/sim_logic.js');
 const own = L.ownSite;
 
 test('own sites, and look-alikes that are not', () => {
-  for (const href of ['https://boreale.dev/', 'https://guard.boreale.dev/fr/', 'https://github.com/JigSawFr/PlayShelf']) {
+  for (const href of ['https://boreale.dev/', 'https://guard.boreale.dev/fr/', 'https://github.com/boreale-labs/PlayShelf']) {
     assert.ok(own(href), href);
   }
   for (const href of ['https://github.com/JigSawFr', 'https://github.com/jigsawfrx/x', 'https://gist.github.com/JigSawFr/1',

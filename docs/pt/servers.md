@@ -3,7 +3,7 @@
 
 O PlayShelf instala a partir de um servidor de biblioteca que você próprio gere, num computador ou num NAS, e que fale [Lantern](https://lantern.boreale.dev): lê o catálogo do servidor e depois descarrega dele os pacotes, cada um verificado em função do tamanho e do SHA-256 que o servidor anunciou. Podem ser guardados até 16 servidores, cada um com o seu endereço.
 
-O Lantern é o único protocolo que o PlayShelf fala. Um servidor que fale outro (AeroFoil, Ownfoil, um índice JSON, o do Tinfoil) precisa de uma ponte que o sirva como Lantern: o [lantern-bridge](https://github.com/JigSawFr/lantern-bridge).
+O Lantern é o único protocolo que o PlayShelf fala. Um servidor que fale outro (AeroFoil, Ownfoil, um índice JSON, o do Tinfoil) precisa de uma ponte que o sirva como Lantern: o [lantern-bridge](https://github.com/boreale-labs/lantern-bridge).
 
 O PlayShelf não envia a um servidor nenhum identificador da consola.
 
