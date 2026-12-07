@@ -4,7 +4,7 @@
 PlayShelf は、自分で運用しているライブラリサーバーを参照し、そこから自分のバックアップやホームブリューをインストールします。ゲーム本体、更新データ、追加コンテンツを、NSP、NSZ、XCI、XCZ 形式で、HTTPS 経由で扱います。このページでは、SD カードの準備から最初のゲームをインストールするまでを説明します。
 
 > [!WARNING]
-> **開発の初期段階です。** まだリリースは公開されていません。[Web シミュレーター](https://shelf.boreale.dev/simulator/?utm_source=github&utm_medium=docs)では、架空のゲームを置いたデモサーバーを使って、PlayShelf の現在の状態を確認できます。
+> **近日公開です。** まだリリースは公開されていません。[Web シミュレーター](https://shelf.boreale.dev/simulator/?utm_source=github&utm_medium=docs)では、架空のゲームを置いたデモサーバーを使って、PlayShelf の現在の状態を確認できます。
 
 ## 必要なもの
 
