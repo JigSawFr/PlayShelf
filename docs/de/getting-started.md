@@ -4,7 +4,7 @@
 PlayShelf durchsucht einen Bibliotheksserver, den du selbst betreibst, und installiert davon deine eigenen Sicherungen und Homebrews: das Basisspiel eines Spiels, seine Updates und seine Zusatzinhalte, als NSP, NSZ, XCI oder XCZ, über HTTPS. Diese Seite führt von der SD-Karte bis zum ersten installierten Spiel.
 
 > [!WARNING]
-> **Frühe Entwicklung.** Es ist noch keine Version veröffentlicht. Der [Web-Simulator](https://shelf.boreale.dev/simulator/?utm_source=github&utm_medium=docs) zeigt, wo PlayShelf steht, mit einem Demo-Server voller erfundener Spiele.
+> **Bald verfügbar.** Es ist noch keine Version veröffentlicht. Der [Web-Simulator](https://shelf.boreale.dev/simulator/?utm_source=github&utm_medium=docs) zeigt, wo PlayShelf steht, mit einem Demo-Server voller erfundener Spiele.
 
 ## Was du brauchst
 

@@ -4,7 +4,7 @@
 PlayShelf는 직접 운영하는 라이브러리 서버를 둘러보고, 거기서 본인의 백업과 홈브루를 설치합니다. 게임의 본편, 업데이트, 추가 콘텐츠를 NSP, NSZ, XCI, XCZ 형식으로 HTTPS를 통해 받습니다. 이 문서는 SD 카드 준비부터 첫 게임을 설치하기까지를 설명합니다.
 
 > [!WARNING]
-> **초기 개발 단계입니다.** 아직 공개된 릴리스가 없습니다. [웹 시뮬레이터](https://shelf.boreale.dev/simulator/?utm_source=github&utm_medium=docs)에서 가상의 게임이 있는 데모 서버로 PlayShelf의 현재 모습을 볼 수 있습니다.
+> **출시 예정입니다.** 아직 공개된 릴리스가 없습니다. [웹 시뮬레이터](https://shelf.boreale.dev/simulator/?utm_source=github&utm_medium=docs)에서 가상의 게임이 있는 데모 서버로 PlayShelf의 현재 모습을 볼 수 있습니다.
 
 ## 필요한 것
 
