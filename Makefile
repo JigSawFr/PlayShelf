@@ -221,6 +221,12 @@ lantern_discovery_FLAGS := $(TEST_CXXFLAGS) $(LANTERN_INC)
 lantern_discovery_LIBS  := $(LANTERN_LIB)
 $(TESTOUT)/lantern_discovery: $(LANTERN_LIB)
 
+# A `nup` package placed on the SD card (.part files, parts, resume, placed.json).
+nup_place_SRC   := source/lantern_app/nup_place.cpp source/lantern_app/session.cpp source/lantern_app/catalog_map.cpp source/library/catalog.cpp source/library/facts.cpp source/library/server.cpp source/library/servers.cpp $(KIT)/util/sha256.cpp $(KIT)/util/paths.cpp tests/nup_place/test.cpp
+nup_place_FLAGS := $(TEST_CXXFLAGS) $(LANTERN_INC)
+nup_place_LIBS  := $(LANTERN_LIB)
+$(TESTOUT)/nup_place: $(LANTERN_LIB)
+
 # An app's whole life: read, installed, updated by a delta from the SD card's copy, removed.
 homebrew_cycle_SRC   := source/lantern_app/delta.cpp source/lantern_app/session.cpp source/lantern_app/catalog_map.cpp source/library/catalog.cpp source/library/facts.cpp source/library/server.cpp source/library/servers.cpp source/homebrew/install.cpp source/saves/archive.cpp $(KIT)/util/sha256.cpp $(KIT)/util/paths.cpp $(KIT)/util/zip_write.cpp tests/homebrew_cycle/test.cpp
 homebrew_cycle_FLAGS := $(TEST_CXXFLAGS) $(LANTERN_INC)

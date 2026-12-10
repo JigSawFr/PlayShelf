@@ -30,6 +30,10 @@ struct Item
     std::string section;           // the section's id ("" for an index)
     std::string sha256;            // lower-case hex of the file as the server serves it ("" when unknown)
     std::string icon_url;          // the game's icon, https:// ("" for none: the server did not say)
+    std::string format;            // the package's: "nsp", "nsz", "xci", "nup"... ("" when the server did not say)
+
+    // A `nup` is placed on the SD card for a launcher, never installed (SPEC.md Annex A.1).
+    bool placed() const { return format == "nup"; }
 };
 
 struct Section

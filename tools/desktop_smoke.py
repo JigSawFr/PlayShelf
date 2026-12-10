@@ -17,7 +17,10 @@ The "atlas" scenario lets the demo's Atlas files come (the other scenarios turn 
 opens, in the Catalogue ordered by the best known, the game the demo's Atlas says most of: its sheet with the score, its
 series row, its Details tab with the reviews' tiles.
 
-Usage: tools/desktop_smoke.py <out-dir> [loading|atlas|journal]   (needs DISPLAY, xdotool, ImageMagick)
+The "nup" scenario places a game the demo serves as a NUP package: the Catalogue says it needs a launcher, Preferences
+declares one, the download puts the file in Games (no .part left, placed.json written) and the game's page says so.
+
+Usage: tools/desktop_smoke.py <out-dir> [loading|atlas|journal|nup]   (needs DISPLAY, xdotool, ImageMagick)
 Environment knobs of the simulated backend (PLAYSHELF_SIM_*) are passed
 through; the console time is fixed (PLAYSHELF_SIM_NOW, TZ), the focus glow
 still (PLAYSHELF_SIM_STILL_FOCUS) and the header's version badge on one
@@ -46,7 +49,8 @@ SCENARIO = sys.argv[2] if len(sys.argv) > 2 else ""
 LOADING = SCENARIO == "loading"
 ATLAS = SCENARIO == "atlas"
 JOURNAL = SCENARIO == "journal"
-if SCENARIO not in ("", "loading", "atlas", "journal"):
+NUP = SCENARIO == "nup"
+if SCENARIO not in ("", "loading", "atlas", "journal", "nup"):
     print("unknown scenario:", SCENARIO)
     sys.exit(2)
 os.makedirs(OUT, exist_ok=True)
@@ -420,6 +424,68 @@ if JOURNAL:
     shot("07_journal_module_picker")
     key("Escape")
     key("Escape")
+    finish()
+
+if NUP:
+    time.sleep(5)                # the demo's pictures come
+    key("Down", 2)               # the Catalogue
+    key("Right", 2)              # into it: the pills
+    key("Down")                  # the first game
+    key("Right", 2)              # Frostline Tales: the demo's one game served as a NUP
+    key("Return")
+    time.sleep(3)
+    shot("01_game_launcher_off")
+    key("Return")                # its line: no launcher declared yet, so a notice says what to turn on
+    time.sleep(1)
+    shot("02_needs_launcher")
+    key("Escape")                # back to the Catalogue
+    key("Escape")                # the rail
+    key("Down", 2)               # Preferences
+    key("Right")
+    go_to("I have a launcher for NUP packages", "Down", 60)
+    shot("03_pref_launcher_row")
+    key("Return")                # on
+    time.sleep(1)
+    shot("04_pref_launcher_on")
+    key("Left", 3)               # back to the rail
+    key("Up", 2)                 # the Catalogue
+    key("Right", 2)
+    key("Down")
+    key("Right", 2)              # Frostline Tales again
+    key("Return")
+    time.sleep(3)
+    shot("05_game_launcher_on")
+    key("Return")                # "Base game": placed in Games
+    time.sleep(1)
+    key("Escape")                # back to the Catalogue
+    key("Escape")                # the rail
+    key("Down")                  # Downloads
+    time.sleep(3)
+    shot("06_downloads_running")
+    games = os.path.join(run_dir, "playshelf_data", "sd", "Games")
+    for _ in range(60):
+        done = [f for f in os.listdir(games)] if os.path.isdir(games) else []
+        if any(f.endswith(".nup") for f in done):
+            break
+        time.sleep(1)
+    time.sleep(2)
+    shot("07_downloads_done")
+    placed = sorted(os.listdir(games)) if os.path.isdir(games) else []
+    print("Games:", placed)
+    if not any(f.startswith("Frostline Tales [") and f.endswith("][v0].nup") for f in placed):
+        fail("the NUP was not placed in Games: " + repr(placed))
+    if any(f.endswith(".part") for f in placed):
+        fail("a .part file was left in Games: " + repr(placed))
+    book = os.path.join(run_dir, "playshelf_data", "placed.json")
+    if not os.path.exists(book) or "Frostline Tales" not in open(book).read():
+        fail("placed.json does not list the placed game")
+    key("Up")                    # Catalogue
+    key("Right", 2)
+    key("Down")
+    key("Right", 2)
+    key("Return")
+    time.sleep(3)
+    shot("08_game_placed")
     finish()
 
 if ATLAS:

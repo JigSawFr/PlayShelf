@@ -27,6 +27,16 @@ A connection lost or a server that cannot answer for now: PlayShelf tries again 
 
 A content that is not signed by Nintendo stops its package: it may have been changed or damaged. **Install anyway** goes on, at your own risk.
 
+## NUP packages
+
+A server can offer a game as a **NUP** package, the format the Switch 2 launchers read. PlayShelf never installs one: it **downloads it to the `/Games/` folder of the SD card**, and the launcher you installed (N Launcher, NX2 BreRun…) runs it.
+
+- Turn on **I have a launcher for NUP packages** in *Preferences › Downloads*. Until then a NUP is listed in the Catalogue as *Needs a launcher* and nothing is downloaded. A game the server offers both as a NUP and as an installable package is listed once, as the installable one.
+- The file is written as `/Games/<game> [<id>][v<version>].nup.part`, then renamed once its SHA-256 matched the server's: an interrupted download leaves nothing a launcher takes for a complete game, and goes on from where it stopped.
+- A FAT32 card holds no file of 4 GiB or more: with **Split large NUP packages in parts** on (the default), a larger package is written in parts `….nup.001`, `….nup.002`… that the launchers read together. The console does not tell the card's file system: turn it off for an exFAT card to get one file.
+- A newer version of the same game replaces the older files only once it is complete and checked. **Remove from Games** (on the game's page) deletes the files, never the launcher's saves.
+- The list of what was placed is `sd:/config/playshelf/placed.json`. Nothing is installed: the game is not in the console's own list.
+
 ## Settings
 
 Under the queue, and in [`config.json`](config.md):
@@ -35,6 +45,7 @@ Under the queue, and in [`config.json`](config.md):
 - **Share homebrew with the network** (off by default): see [Servers › Homebrew](servers.md#homebrew).
 - **Connections per download**, 1 to 8 (4 by default): how many requests *Install from a URL* (*About › Developer*) makes at once, each for a 4 MB piece of the package. A library server's packages are fetched by one connection, resumed where it stopped.
 - **Fetch ahead**: while a package installs, the next one or two are fetched to the SD card, when it has room for them and their install; their install then starts from the file. Each takes its size twice on the SD card until it is installed (off by default).
+- **I have a launcher for NUP packages** (off by default) and **Split large NUP packages in parts** (on by default): see *NUP packages* below.
 
 ## Before the first install
 

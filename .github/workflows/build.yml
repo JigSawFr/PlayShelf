@@ -208,6 +208,7 @@ jobs:
           python3 tools/desktop_smoke.py smoke
           python3 tools/desktop_smoke.py smoke-loading loading
           python3 tools/desktop_smoke.py smoke-atlas atlas
+          python3 tools/desktop_smoke.py smoke-nup nup
       # The screens the pull request announces it changes: its description's
       # `Screens:` line (tests/visual/README.md). `none` or no line: none;
       # `any`: every screen; else `scenario/name` patterns.

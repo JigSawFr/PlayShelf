@@ -3,6 +3,7 @@
 
 #include "lantern_app/delta.hpp"
 #include "lantern_app/file_sink.hpp"
+#include "lantern_app/nup_place.hpp"
 #include "util/klog.hpp"
 
 #include <array>
@@ -241,6 +242,20 @@ DeltaResult fetch_package_delta(Platform& platform, const library::Server& serve
     klog::debug("download", "delta fetch: ok={} whole={} stopped={}", out.ok, out.whole, out.stopped);
     if (out.whole && !out.ok && !out.stopped && out.why.empty()) return whole();
     return out;
+}
+
+PlaceResult place_package(Platform& platform, const library::Server& server, const PackageRequest& request,
+                          const std::vector<PlaceFile>& plan, const std::string& sd_root, const std::atomic<bool>* stop,
+                          const std::function<void(uint64_t)>& progress)
+{
+    PlaceResult out;
+    const auto  client = open_client(platform, server, request.url, &out.why);
+    if (!client) {
+        klog::warn("place", "no link: {}", out.why);
+        return out;
+    }
+    // No peer: what a peer holds is a homebrew's single file (SPEC.md 19.5), not a game.
+    return place_nup(*client, request, plan, sd_root, stop, progress);
 }
 
 }   // namespace lantern_app

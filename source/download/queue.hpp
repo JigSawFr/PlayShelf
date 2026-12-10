@@ -49,6 +49,8 @@ struct Job
     bool        accept_unsigned = false;    // the user said to install it anyway
     bool        internal = false;           // installs to the console's internal memory, not the SD card (a choice after "not enough space")
     bool        force = false;              // install it though the console lists its package: a repair, some of its files are to be written again
+    bool        place = false;              // a `nup`: placed under /Games/ on the SD card for a launcher, never installed (lantern_app/nup_place)
+    bool        place_split = true;         // ... in parts of 4 GiB - 1 over that size (decided when the job was made, so a resume finds its parts)
     uint64_t    done = 0, total = 0;        // the install's bytes, as last known
     std::optional<install::Journal> journal;
     // The job as queue.json held it (a JSON object): the keys this build

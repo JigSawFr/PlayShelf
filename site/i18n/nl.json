@@ -34,7 +34,7 @@
   "f_catalogue_title": "De catalogus van je server",
   "f_catalogue_text": "Elke game als hoes met zijn grootte en extra content, doorzoekbaar, gesorteerd en in secties; de pagina van een game installeert de basisgame, de updates en de extra content, of alles in één keer met ‘{{app:library/install_all}}’.",
   "f_downloads_title": "Downloads die doorzetten",
-  "f_downloads_text": "Een wachtrij die pakket na pakket installeert, pauzeert en hervat, en vanzelf opnieuw begint waar hij stopte; tot 8 verbindingen per download, en de volgende pakketten worden alvast opgehaald.",
+  "f_downloads_text": "Een wachtrij die pakket na pakket installeert, pauzeert en hervat, en vanzelf opnieuw begint waar hij stopte; tot 8 verbindingen per download, en de volgende pakketten worden alvast opgehaald. Een NUP-pakket, voor een launcher, wordt naar de map Games van de SD-kaart gedownload, gecontroleerd en nooit geïnstalleerd.",
   "f_security_title": "Standaard veilig",
   "f_security_text": "Alleen HTTPS, certificaten altijd gecontroleerd; een server op je netwerk met een eigen certificaat wordt vertrouwd zodra je de sleutel hebt vergeleken; wachtwoorden verzegeld voor de console.",
   "f_home_title": "Hoe je games ervoor staan",

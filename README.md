@@ -36,6 +36,7 @@ It is built on the same technical base and the same *Cadran* look as [PlayGuard]
 - ⬇️ **Downloads that keep going** — queued, paused and resumed, NSP, NSZ, XCI and XCZ, checked as they install.
 - 🔒 **Secure by default** — HTTPS everywhere, a certificate trusted only after you compare its key, nothing stored in the clear, no identifier of the console sent.
 - 🏠 **Home** — where the console and its games stand: updates and add-ons to get, what was played lately, suggestions, the room left on the SD card.
+- 📦 **NUP packages** — for a Switch 2 launcher: downloaded to `/Games/` on the SD card (in parts on FAT32, checked, resumed where it stopped), never installed.
 - 🧩 **More from a Lantern server** — cheats, copies of your saves, a request for a game.
 - 🗂️ **Names and icons offline** — a title database on the SD card, each pack checked.
 - 🔔 **Updates itself** — and tells you what is to do.

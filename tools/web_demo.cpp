@@ -52,6 +52,7 @@ struct Game
     int         dlcs = 0;
     bool        compressed = false;   // an .nsz
     bool        on_server = true;     // false: only the title database knows it
+    bool        nup = false;          // its base game is served as a `nup` (placed on the SD card for a launcher, never installed)
     bool        installed = false;    // on the console at a first start
     bool        wished = false;       // on its wishlist at a first start
     // What Atlas would say of it: its series ("" for none), its
@@ -95,6 +96,7 @@ std::vector<Game> read_games(const std::string& path, const std::string& today)
         game.dlcs = g.value("dlcs", 0);
         game.compressed = g.value("compressed", false);
         game.on_server = g.value("on_server", true);
+        game.nup = g.value("nup", false);
         game.installed = g.value("installed", false);
         game.wished = g.value("wished", false);
         game.series = g.value("series", "");
@@ -380,9 +382,11 @@ int main(int argc, char** argv)
         std::snprintf(line, sizeof line,
                       "%s\n    {\"id\": \"%016llX-%u\", \"platform\": \"switch\", \"title_id\": \"%016llX\", \"app_id\": \"%016llX\", "
                       "\"type\": \"%s\", \"version_code\": %u, \"name\": %s, \"size\": %zu, \"format\": \"%s\", "
-                      "\"sha256\": \"%s\", \"file\": %s}",
+                      "%s\"sha256\": \"%s\", \"file\": %s}",
                       items.empty() ? "" : ",", (unsigned long long)id, version, (unsigned long long)title, (unsigned long long)id,
-                      type, version, json_text(name).c_str(), size, file.ends_with(".nsz") ? "nsz" : "nsp", sha.hex().c_str(),
+                      type, version, json_text(name).c_str(), size,
+                      file.ends_with(".nup") ? "nup" : file.ends_with(".nsz") ? "nsz" : "nsp",
+                      file.ends_with(".nup") ? "\"requires\": [\"sd-launcher\"], " : "", sha.hex().c_str(),
                       json_text("/" + file).c_str());
         items += line;
     };
@@ -395,6 +399,23 @@ int main(int argc, char** argv)
         const char*    ext = g.compressed ? "nsz" : "nsp";
         char           file[64];
         std::snprintf(file, sizeof file, "files/%016llX.%s", (unsigned long long)base, ext);
+        if (g.nup) {
+            // A `nup`: a launcher reads it from the SD card, PlayShelf only places it, so the demo's is
+            // made-up bytes behind the format's magic (a few MiB: the transfer shows).
+            std::snprintf(file, sizeof file, "files/%016llX.nup", (unsigned long long)base);
+            std::string bytes = "NUP0";
+            uint32_t    x = (uint32_t)(base >> 8) | 1u;
+            for (size_t n = 0; n < (3u << 20); n++) {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                bytes.push_back((char)(x >> 11));
+            }
+            write(out + "/" + file, bytes);
+            item(file, bytes.size(), base, base, 0, "base", g.name);
+            served++;
+            continue;
+        }
         const Bytes b = package(MetaType::Application, base, 0, body, g.name, g.compressed);
         write(out + "/" + file, std::string(b.begin(), b.end()));
         item(file, b.size(), base, base, 0, "base", g.name);

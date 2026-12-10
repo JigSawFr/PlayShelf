@@ -60,6 +60,8 @@ void test_file()
     b.accept_unsigned = true;
     b.force = true;
     b.internal = true;
+    b.place = true;
+    b.place_split = false;
     std::string why;
     CHECK(save_queue({a, b}, &why));
     const std::vector<Job> back = load_queue();
@@ -73,6 +75,8 @@ void test_file()
     CHECK(back[1].state == State::Failed && back[1].error == b.error && back[1].unsigned_content && back[1].compressed_content && back[1].accept_unsigned);
     CHECK(back[1].force && !back[0].force);   // a repair stays one across a restart
     CHECK(back[1].internal && !back[0].internal);   // so does a choice of the internal memory
+    CHECK(back[1].place && !back[1].place_split);   // a `nup` stays one, with its choice of parts, so a resume finds them
+    CHECK(!back[0].place && back[0].place_split);   // an older file without the keys: installed, parts kept on
     CHECK(!back[1].journal);
     // Nothing secret in it: only the server's id.
     CHECK(fs::read(queue_file()).find("password") == std::string::npos);
@@ -276,6 +280,9 @@ void test_ahead()
     CHECK(ahead_jobs(q, "02", 2) == (std::vector<size_t>{ 2, 4 }));
     CHECK(ahead_jobs(q, "02", 1) == std::vector<size_t>{ 2 });
     CHECK(ahead_jobs(q, "02", 0).empty());
+    q[2].place = true;   // a `nup` is written where it stays: nothing is fetched ahead of it
+    CHECK(ahead_jobs(q, "02", 2) == (std::vector<size_t>{ 4, 5 }));
+    q[2].place = false;
     CHECK(ahead_jobs(q, "", 5) == (std::vector<size_t>{ 2, 4, 5 }));
     // The room: the rest, the package again, the reserve and 1 GiB.
     const uint64_t G = 1ull << 30;
