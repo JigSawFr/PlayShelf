@@ -34,7 +34,7 @@
   "f_catalogue_title": "The catalogue of your server",
   "f_catalogue_text": "Every game as a cover with its size and add-ons, searched, sorted and in sections; a game's page installs its base game, its updates and add-ons, or “{{app:library/install_all}}” at once.",
   "f_downloads_title": "Downloads that keep going",
-  "f_downloads_text": "A queue installed one package after the other, paused and resumed, tried again by itself from where it stopped; up to 8 connections per download, and the next packages fetched ahead.",
+  "f_downloads_text": "A queue installed one package after the other, paused and resumed, tried again by itself from where it stopped; up to 8 connections per download, and the next packages fetched ahead. A NUP package, for a launcher, is downloaded to the SD card's Games folder, checked and never installed.",
   "f_security_title": "Secure by default",
   "f_security_text": "HTTPS only, certificates always verified; a server of your network with a certificate of its own trusted once you have compared its key; passwords sealed for the console.",
   "f_home_title": "Where your games stand",

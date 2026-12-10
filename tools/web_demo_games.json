@@ -145,6 +145,7 @@
    "series": "", "studio": "Lumen Works", "genres": ["platformer", "precision platformer"], "categories": ["Platformer", "Action"], "players": 1,
    "score": 30, "trend": 0, "critics": 0, "edition_of": "Summit Ascent", "art": "summit",
    "intro": {"en": "The mountain, its farewell chapter and the soundtrack.", "fr": "La montagne, son chapitre d'adieu et la bande originale."},
-   "description": {"en": "Summit Ascent with its farewell chapter, a hundred more screens to climb, and its soundtrack.", "fr": "Summit Ascent avec son chapitre d'adieu, cent écrans de plus à gravir, et sa bande originale."}}
+   "description": {"en": "Summit Ascent with its farewell chapter, a hundred more screens to climb, and its soundtrack.", "fr": "Summit Ascent avec son chapitre d'adieu, cent écrans de plus à gravir, et sa bande originale."}},
+  {"name": "Frostline Tales", "date": "2026-09-02", "hues": [0.58, 0.8], "updates": 0, "dlcs": 0, "nup": true, "series": "", "studio": "Fennec Games", "genres": ["adventure", "story-rich"], "categories": ["Adventure", "Role-playing"], "players": 1, "score": 28, "trend": 3, "critics": 0, "art": "snow", "intro": {"en": "A winter story, kept on the card for your launcher.", "fr": "Une histoire d'hiver, posée sur la carte pour votre launcher."}, "description": {"en": "A made-up game the demo shelf offers as a NUP package: PlayShelf places it in the Games folder of the SD card, and a launcher runs it.", "fr": "Un jeu inventé que l'étagère de démonstration propose en paquet NUP : PlayShelf le dépose dans le dossier Games de la carte SD, un launcher le lance."}}
  ]
 }

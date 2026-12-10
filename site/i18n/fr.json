@@ -34,7 +34,7 @@
   "f_catalogue_title": "Le catalogue de votre serveur",
   "f_catalogue_text": "Chaque jeu en jaquette avec sa taille et ses contenus additionnels, recherché, trié et rangé par sections ; la fiche d'un jeu installe son jeu de base, ses mises à jour et ses contenus additionnels, ou « {{app:library/install_all}} » d'un coup.",
   "f_downloads_title": "Des téléchargements qui tiennent bon",
-  "f_downloads_text": "Une file installée paquet après paquet, mise en pause et reprise, relancée d'elle-même là où elle s'était arrêtée ; jusqu'à 8 connexions par téléchargement, et les paquets suivants récupérés à l'avance.",
+  "f_downloads_text": "Une file installée paquet après paquet, mise en pause et reprise, relancée d'elle-même là où elle s'était arrêtée ; jusqu'à 8 connexions par téléchargement, et les paquets suivants récupérés à l'avance. Un paquet NUP, pour un launcher, est déposé dans le dossier Games de la carte SD, vérifié, jamais installé.",
   "f_security_title": "Sûr par défaut",
   "f_security_text": "HTTPS uniquement, certificats toujours vérifiés ; un serveur de votre réseau avec son propre certificat est approuvé une fois sa clé comparée ; les mots de passe sont scellés pour la console.",
   "f_home_title": "Où en sont vos jeux",

@@ -34,7 +34,7 @@
   "f_catalogue_title": "Der Katalog deines Servers",
   "f_catalogue_text": "Jedes Spiel als Cover mit Größe und Zusatzinhalten, durchsuchbar, sortiert und in Abschnitten; die Seite eines Spiels installiert das Hauptspiel, seine Updates und Zusatzinhalte oder mit „{{app:library/install_all}}“ alles auf einmal.",
   "f_downloads_title": "Downloads, die durchhalten",
-  "f_downloads_text": "Eine Warteschlange, Paket für Paket installiert, pausiert und fortgesetzt, nach einem Abbruch von selbst dort wieder aufgenommen, wo sie stand; bis zu 8 Verbindungen pro Download, und die nächsten Pakete werden schon vorab geladen.",
+  "f_downloads_text": "Eine Warteschlange, Paket für Paket installiert, pausiert und fortgesetzt, nach einem Abbruch von selbst dort wieder aufgenommen, wo sie stand; bis zu 8 Verbindungen pro Download, und die nächsten Pakete werden schon vorab geladen. Ein NUP-Paket für einen Launcher wird in den Ordner Games der SD-Karte geladen, geprüft und nie installiert.",
   "f_security_title": "Standardmäßig sicher",
   "f_security_text": "Nur HTTPS, Zertifikate immer geprüft; einem Server in deinem Netzwerk mit eigenem Zertifikat wird vertraut, sobald du seinen Schlüssel verglichen hast; Passwörter für die Konsole versiegelt.",
   "f_home_title": "Wo deine Spiele stehen",

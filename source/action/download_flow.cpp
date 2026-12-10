@@ -330,14 +330,16 @@ void finished(const std::string& id, const Outcome& o)
         klog::info("download", "job {} cancelled and removed", id);
         std::erase_if(s_jobs, [&](const download::Job& x) { return x.id == id; });
     } else if (j && o.ok) {
-        aurore::Logger::info("downloads: {} installed", j->name);
-        klog::info("download", "job {} installed: {} byte(s)", id, o.total);
+        if (j->place) aurore::Logger::info("downloads: {} placed in Games", j->name);
+        else aurore::Logger::info("downloads: {} installed", j->name);
+        klog::info("download", "job {} {}: {} byte(s)", id, j->place ? "placed" : "installed", o.total);
         rebuilt::note(o.programs);
         j->state = download::State::Done;
         j->journal.reset();
         j->done = j->total;
         j->attempts = 0;
-        ui::notify(aurore::getStr("playshelf/downloads/done_toast", j->name), ui::Toast::Done);
+        ui::notify(aurore::getStr(j->place ? "playshelf/downloads/placed_toast" : "playshelf/downloads/done_toast", j->name),
+                   ui::Toast::Done);
     } else if (j && o.paused) {
         klog::info("download", "job {} paused", id);
         j->state = download::State::Paused;
@@ -397,7 +399,23 @@ void run(download::Job& job)
     aurore::Logger::info("downloads: {} started", job.name);
     ui::in_background("download", [copy, server, snapshot, ctl]() {
         Outcome o;
-        if (server) {
+        if (server && copy.place) {
+            // A `nup`: written under /Games/ for a launcher, nothing installed.
+            download_job::Hooks hooks;
+            hooks.progress = [id = copy.id](uint64_t done, uint64_t total) {
+                if (s_running != id) return;
+                if (done > s_live.done) s_last_byte = now_seconds();
+                s_live.done = done;
+                s_live.total = total;
+                s_rate.add(done, now_seconds());
+                if (download::Job* j = find(id)) {
+                    j->done = done;
+                    j->total = total;
+                }
+                changed();
+            };
+            o = download_job::run_place(copy, *server, ctl, hooks);
+        } else if (server) {
             download_job::Hooks hooks;
             // On the UI thread, from the worker: how far, and what to keep.
             hooks.progress = [id = copy.id](uint64_t done, uint64_t total) {
@@ -445,8 +463,9 @@ void start_next()
         awake(false);
         return;
     }
+    const bool placing = s_jobs[(size_t)i].place;   // a `nup` is written to /Games/: the console's patches and its safety are of no concern
     // Once a run: the console patches signature checks, or the user goes on.
-    if (!s_patches_checked) {
+    if (!placing && !s_patches_checked) {
         s_patches_checked = true;
         const auto patched = patches::status(ui::patch_report());
         klog::debug("download", "signature patches status {}", (int)patched);
@@ -470,7 +489,7 @@ void start_next()
     }
     // Once a run, before the first install: the console is looked at (emuMMC, the names of Nintendo's servers),
     // and the user told when it is at risk. What is not known says nothing.
-    if (!s_safety_checked) {
+    if (!placing && !s_safety_checked) {
         s_safety_checked = true;
         s_asking = true;
         ui::in_background("safety", []() {
@@ -537,7 +556,7 @@ void start_next()
     }
     // An update changes the game's version, and the cheats installed for it (Atmosphere keeps them by build id)
     // stop matching: once a run per game, the user is told before the update installs, and can leave it.
-    if (library::kind_of(job.title_id) == library::Kind::Update) {
+    if (!job.place && library::kind_of(job.title_id) == library::Kind::Update) {
         const uint64_t game = library::base_of(job.title_id);
         if (!s_cheats_told.contains(game) && !library::installed_cheats(paths::sd_root(), game).empty()) {
             s_cheats_told.insert(game);
@@ -564,7 +583,7 @@ void start_next()
     // An update can go wrong, and a save is not made again: once a run per game, the saves of its users are
     // copied to the SD card before the update installs (the last few of each user are kept). What cannot be
     // copied is no reason to hold the update back. Preferences can turn it off.
-    if (config::get().saves_before_update && library::kind_of(job.title_id) == library::Kind::Update) {
+    if (!job.place && config::get().saves_before_update && library::kind_of(job.title_id) == library::Kind::Update) {
         const uint64_t game = library::base_of(job.title_id);
         if (!s_saves_kept.contains(game)) {
             s_saves_kept.insert(game);
@@ -598,6 +617,12 @@ void start_next()
 // A job that is not running, removed: what its runs registered deleted.
 void undo_stopped(const download::Job& job)
 {
+    if (job.place) {
+        // A `nup` given up: the parts it began are of no use.
+        klog::info("download", "undoing a placed job: its .part files are deleted");
+        lantern_app::drop_parts(download_job::place_plan(job), paths::sd_root());
+        return;
+    }
     if (!job.journal) return;
     const install::Journal jn = *job.journal;
     const bool internal = job.internal;

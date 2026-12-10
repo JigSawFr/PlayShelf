@@ -10,6 +10,7 @@
 #include <map>
 
 #include "action/download_flow.hpp"
+#include "action/download_job.hpp"
 #include "action/nlib_flow.hpp"
 #include "action/pairing_flow.hpp"
 #include "action/popular_flow.hpp"
@@ -23,6 +24,8 @@
 #include "library/digits.hpp"
 #include "library/installed.hpp"
 #include "library/servers.hpp"
+#include "util/config.hpp"
+#include "util/paths.hpp"
 #include "ui/ui.hpp"
 #include "util/klog.hpp"
 
@@ -398,6 +401,10 @@ size_t install(const Loaded& from, const std::vector<size_t>& items, bool repair
         if (&l != &from)
             aurore::Logger::info("library: {} from {} rather than {}", l.fetch.catalog.items[i].name, l.server.name, from.server.name);
         const library::Item& it = l.fetch.catalog.items[i];
+        if (it.placed() && !config::get().sd_launcher) {
+            klog::info("library", "install: item {} is a nup and no launcher is declared in Preferences: left out", i);
+            continue;
+        }
         klog::verbose("library", "install: item {} {:016X} v{} {} byte(s), {}", i, it.title_id, it.version, it.size,
                       &l != &from ? "from another server" : "from the same server");
         download::Job        j;
@@ -424,12 +431,40 @@ size_t install(const Loaded& from, const std::vector<size_t>& items, bool repair
         j.sha256 = it.sha256;
         j.icon_url = it.icon_url;
         j.force = repair;
+        // A `nup` is placed under /Games/ for the user's launcher, never installed (SPEC.md Annex A.1).
+        j.place = it.placed();
+        j.place_split = config::get().nup_split;
         jobs.push_back(std::move(j));
     }
     const size_t queued = jobs.size();
     const size_t added = download_flow::add(std::move(jobs));
     klog::info("library", "install: {} job(s) made, {} added to the queue", queued, added);
     return added;
+}
+
+Installed placed()
+{
+    lantern_app::PlacedBook book;
+    Installed               out;
+    if (!book.load(download_job::placed_book_file()) || book.newer) return out;
+    for (const auto& [id, rec] : book.all()) {
+        if (id.size() != 16) continue;
+        const uint64_t title = std::strtoull(id.c_str(), nullptr, 16);
+        if (title) out[title] = (uint32_t)std::clamp<int64_t>(rec.version_code, 0, UINT32_MAX);
+    }
+    klog::verbose("library", "placed: {} game(s) in Games", out.size());
+    return out;
+}
+
+std::string remove_placed(uint64_t title_id)
+{
+    char id[17];
+    std::snprintf(id, sizeof id, "%016llX", (unsigned long long)title_id);
+    std::string why;
+    const auto  left = lantern_app::remove_placed(download_job::placed_book_file(), paths::sd_root(), id, &why);
+    klog::info("library", "placed game {} removed: {} file(s) left, {}", id, left.size(), why.empty() ? "ok" : why);
+    if (why.empty() && !left.empty()) why = "some files could not be removed";
+    return why;
 }
 
 GameLines game_lines(const std::shared_ptr<const Loaded>& data, size_t index, const std::vector<ui::Choice>& more)
@@ -442,12 +477,21 @@ GameLines game_lines(const std::shared_ptr<const Loaded>& data, size_t index, co
     const library::Title&             t = data->titles[index];
     const std::vector<library::Item>& items = data->fetch.catalog.items;
     using Choice = ui::Choice;
-    const auto have = installed();
-    auto       add = [data](const std::vector<size_t>& chosen) {
-        return [data, chosen]() {
+    // What the console has, and what was placed under /Games/ for a launcher: both count as "there".
+    auto merged = std::make_shared<Installed>(*installed());
+    for (const auto& [id, version] : placed()) {
+        auto& v = (*merged)[id];
+        v = std::max(v, version);
+    }
+    const std::shared_ptr<const Installed> have = merged;
+    const bool launcher = config::get().sd_launcher;
+    auto       add = [data, launcher](const std::vector<size_t>& chosen) {
+        return [data, chosen, launcher]() {
             klog::info("library", "action chosen: install {} item(s)", chosen.size());
+            const size_t nups = std::ranges::count_if(chosen, [&](size_t i) { return data->fetch.catalog.items[i].placed(); });
             const size_t added = install(*data, chosen);
             if (added) ui::notify(aurore::getStr("playshelf/downloads/added", added));
+            else if (nups && !launcher) ui::notify("playshelf/library/nup_needs_launcher"_i18n);
             else if (!chosen.empty()) ui::notify("playshelf/downloads/already"_i18n);
         };
     };
@@ -455,8 +499,11 @@ GameLines game_lines(const std::shared_ptr<const Loaded>& data, size_t index, co
     // Its line's end: its size, or that the console has it.
     auto line = [&](std::vector<Choice>& to, size_t i, const char* icon, const std::string& label) {
         const bool has = library::is_installed(items[i], *have);
-        to.emplace_back(label, add({ i }), icon, has ? "playshelf/library/installed"_i18n : size_text(items[i].size), "",
-                        has ? Choice::Tone::ON : Choice::Tone::PLAIN);
+        // A `nup`: placed in Games, or waiting for the user to say a launcher runs it.
+        const std::string end = has                                   ? (items[i].placed() ? "playshelf/library/placed"_i18n : "playshelf/library/installed"_i18n)
+                                : items[i].placed() && !launcher ? "playshelf/library/needs_launcher"_i18n
+                                                                  : size_text(items[i].size);
+        to.emplace_back(label, add({ i }), items[i].placed() ? "folder" : icon, end, "", has ? Choice::Tone::ON : Choice::Tone::PLAIN);
         return has;
     };
 
@@ -508,10 +555,27 @@ GameLines game_lines(const std::shared_ptr<const Loaded>& data, size_t index, co
     out.dlc_count = t.dlcs.size();
 
     out.more = more;
+    // What was placed in Games for a launcher can be taken out again (the launcher's own saves stay).
+    if (const auto done = placed(); done.contains(t.id)) {
+        const uint64_t id = t.id;
+        const std::string name = t.name;
+        out.more.emplace_back("playshelf/library/remove_placed"_i18n, [id, name]() {
+            if (ui::refuse_read_only()) return;
+            ui::confirm_danger(aurore::getStr("playshelf/library/remove_placed_body", name), "playshelf/library/remove_placed_yes"_i18n,
+                        [id]() {
+                            const std::string why = remove_placed(id);
+                            if (!why.empty()) ui::error("playshelf/library/remove_placed_failed"_i18n, why);
+                            else ui::notify("playshelf/library/remove_placed_done"_i18n);
+                        });
+        }, "trash", "", "", Choice::Tone::DANGER);
+    }
     out.installed = st.base;
     out.installed_version = st.base ? st.version : 0;
     // Where it stands: installed (and a newer update to get), then its size. Its id is in Details.
-    if (st.base) {
+    if (st.base && !installed()->contains(t.id) && placed().contains(t.id)) {
+        // Only placed in Games for a launcher: not on the console.
+        out.facts = "playshelf/library/placed"_i18n + " · " + size_text(t.size);
+    } else if (st.base) {
         out.facts = aurore::getStr("playshelf/library/installed_version", st.version);
         if (out.latest_version > st.version) out.facts += " · " + "playshelf/library/update_available"_i18n;
         out.facts += " · " + size_text(t.size);

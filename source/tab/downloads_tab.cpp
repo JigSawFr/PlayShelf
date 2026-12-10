@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JigSawFr.  GPLv3-or-later (see LICENSE).
 #include "tab/downloads_tab.hpp"
 
+#include <algorithm>
 #include <format>
 
 #include <aurore/cadran/ui/cadran_list.hpp>
@@ -339,7 +340,10 @@ void DownloadsTab::fill(Row& row)
         color = "cadran/amber";
         break;
     case download::State::Done:
-        text = "playshelf/downloads/state_done"_i18n + " · " + packages;
+        // A `nup` is placed in Games, not installed.
+        text = (std::ranges::all_of(g.jobs, [&](size_t i) { return jobs[i].place; }) ? "playshelf/downloads/state_placed"_i18n
+                                                                                      : "playshelf/downloads/state_done"_i18n) +
+               " · " + packages;
         color = "cadran/teal";
         break;
     case download::State::Failed:
@@ -402,7 +406,10 @@ void DownloadsTab::open_game(const std::vector<std::string>& ids)
             tone = Choice::Tone::ON;
             break;
         case download::State::Paused: state = "playshelf/downloads/state_paused"_i18n; tone = Choice::Tone::WARN; break;
-        case download::State::Done: state = "playshelf/downloads/state_done"_i18n; tone = Choice::Tone::ON; break;
+        case download::State::Done:
+            state = j->place ? "playshelf/downloads/state_placed"_i18n : "playshelf/downloads/state_done"_i18n;
+            tone = Choice::Tone::ON;
+            break;
         case download::State::Failed: state = "playshelf/downloads/failed_short"_i18n; tone = Choice::Tone::DANGER; break;
         }
         const std::string job_id = j->id;

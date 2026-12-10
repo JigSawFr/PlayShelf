@@ -2,6 +2,7 @@
 #include "lantern_app/catalog_map.hpp"
 
 #include <map>
+#include <set>
 
 #include "util/klog.hpp"
 
@@ -29,12 +30,29 @@ library::Kind kind_of(const std::string& type, uint64_t title_id)
     if (type == "dlc") return library::Kind::Dlc;
     return library::kind_of(title_id);
 }
+
+// What makes two apps the same package for a client: the game, its version and its type.
+std::string twin_key(const lantern::App& app)
+{
+    return std::string(app.app_id) + "|" + std::to_string(app.version_code) + "|" + std::string(app.type);
+}
 }   // namespace
 
 void add_apps(library::Catalog& catalog, AppIndex& index, std::span<const lantern::App> apps, const std::string& origin)
 {
     const size_t before = catalog.items.size(), skipped_before = (size_t)catalog.skipped;
+    // A game offered as an installable package and as a `nup`: the installable one wins
+    // (SPEC.md Annex B.15, the fewest `requires`), the `nup` is not listed beside it.
+    std::set<std::string> installable;
+    for (const lantern::App& app : apps)
+        if (app.format != "nup") installable.insert(twin_key(app));
+    size_t twins = 0;
     for (const lantern::App& app : apps) {
+        if (app.format == "nup" && installable.contains(twin_key(app))) {
+            twins++;
+            klog::verbose("library", "a nup left out: the same game is offered as an installable package");
+            continue;
+        }
         if (catalog.items.size() >= library::MAX_ITEMS) {
             catalog.truncated = true;
             klog::warn("library", "catalogue truncated at {} items", library::MAX_ITEMS);
@@ -53,11 +71,12 @@ void add_apps(library::Catalog& catalog, AppIndex& index, std::span<const lanter
         item.has_version = true;
         item.sha256      = std::string(lantern::to_hex(app.sha256).data(), 64);
         item.kind        = kind_of(std::string(app.type), item.title_id);
+        item.format      = std::string(app.format);
         index[std::string(app.id)] = catalog.items.size();
         catalog.items.push_back(std::move(item));
     }
-    klog::debug("library", "apps mapped: {} of {} kept, {} skipped (bad id or url)", catalog.items.size() - before,
-                apps.size(), (size_t)catalog.skipped - skipped_before);
+    klog::debug("library", "apps mapped: {} of {} kept, {} skipped (bad id or url), {} nup(s) left out for an installable twin",
+                catalog.items.size() - before, apps.size(), (size_t)catalog.skipped - skipped_before, twins);
 }
 
 void add_sections(library::Catalog& catalog, const AppIndex& index, std::span<const lantern::Section> sections)

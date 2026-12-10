@@ -1,4 +1,4 @@
-<!-- translated from docs/downloads.md, sha256 e2ae5d28e773 -->
+<!-- translated from docs/downloads.md, sha256 1874ac2b9451 -->
 # Téléchargements
 
 La fiche d'un jeu dans le *Catalogue* ajoute ses paquets aux **Téléchargements** : son jeu de base, ses mises à jour et ses contenus additionnels, chacun étant un paquet. Ils sont installés l'un après l'autre. Chaque paquet est installé à mesure qu'il arrive, lu sur le serveur par plages signées (les requêtes `Range` du client Lantern) : rien n'est écrit d'abord sur la carte SD, il ne prend donc pas de place en plus de son installation. Un paquet récupéré à l'avance (voir plus bas) est lu depuis son fichier sur la carte SD, que le client a vérifié d'après la taille et le SHA-256 du serveur à mesure qu'il s'écrivait, et qui est supprimé une fois le paquet installé.
@@ -28,6 +28,16 @@ Une connexion perdue ou un serveur qui ne peut pas répondre pour le moment : Pl
 
 Un contenu qui n'est pas signé par Nintendo arrête son paquet : il a peut-être été modifié ou endommagé. **Installer quand même** continue, à vos risques.
 
+## Les paquets NUP
+
+Un serveur peut proposer un jeu en paquet **NUP**, le format que lisent les launchers de la Switch 2. PlayShelf n'en installe jamais : il le **télécharge dans le dossier `/Games/` de la carte SD**, et le launcher que vous avez installé (N Launcher, NX2 BreRun…) le lance.
+
+- Activez **J'ai un launcher pour les paquets NUP** dans *Préférences › Téléchargements*. Tant que ce n'est pas fait, un NUP apparaît dans le Catalogue avec *Demande un launcher* et rien n'est téléchargé. Un jeu que le serveur propose à la fois en NUP et en paquet installable n'apparaît qu'une fois, en paquet installable.
+- Le fichier est écrit sous le nom `/Games/<jeu> [<id>][v<version>].nup.part`, puis renommé une fois son SHA-256 conforme à celui du serveur : un téléchargement interrompu ne laisse rien qu'un launcher prenne pour un jeu complet, et reprend là où il s'était arrêté.
+- Une carte FAT32 ne contient aucun fichier de 4 Gio ou plus : avec **Découper les gros paquets NUP en parties** activé (par défaut), un paquet plus gros est écrit en parties `….nup.001`, `….nup.002`… que les launchers lisent ensemble. La console ne dit pas quel système de fichiers a la carte : désactivez-le pour une carte exFAT afin d'avoir un seul fichier.
+- Une version plus récente du même jeu ne remplace les anciens fichiers qu'une fois complète et vérifiée. **Retirer de Games** (sur la page du jeu) supprime les fichiers, jamais les sauvegardes du launcher.
+- La liste de ce qui a été déposé est `sd:/config/playshelf/placed.json`. Rien n'est installé : le jeu n'est pas dans la liste de la console.
+
 ## Réglages
 
 Sous la file, et dans [`config.json`](../config.md) :
@@ -36,6 +46,7 @@ Sous la file, et dans [`config.json`](../config.md) :
 - **Partager les homebrews avec le réseau** (désactivé par défaut) : voir [Serveurs › Homebrews](servers.md#homebrews).
 - **Connexions par téléchargement**, de 1 à 8 (4 par défaut) : combien de requêtes fait à la fois *Installer depuis une URL* (*À propos › Développeur*), chacune pour un morceau de 4 Mo du paquet. Les paquets d'un serveur de bibliothèque arrivent par une seule connexion, reprise là où elle s'était arrêtée.
 - **Télécharger à l'avance** : pendant qu'un paquet s'installe, le suivant ou les deux suivants sont récupérés sur la carte SD, quand elle a la place pour eux et pour leur installation ; leur installation part alors du fichier. Chacun occupe deux fois sa taille sur la carte SD jusqu'à son installation (désactivé par défaut).
+- **J'ai un launcher pour les paquets NUP** (désactivé par défaut) et **Découper les gros paquets NUP en parties** (activé par défaut) : voir *Les paquets NUP* plus haut.
 
 ## Avant la première installation
 

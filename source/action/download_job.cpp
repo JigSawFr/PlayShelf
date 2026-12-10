@@ -5,12 +5,16 @@
 #include <aurore.hpp>
 #include <chrono>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 
 #include "core/sim_env.h"
 #include "download/recovery.hpp"
 #include "install/console_core.hpp"
 #include "install/prefix_source.hpp"
+#include "lantern_app/nup_place.hpp"
 #include "lantern_app/package.hpp"
+#include "library/titles.hpp"
+#include "util/paths.hpp"
 #include "lantern_app/range_source.hpp"
 #include "ui/ui.hpp"
 #include "util/config.hpp"
@@ -220,6 +224,93 @@ Outcome run(const download::Job& job, const library::Server& server, const std::
     if (!o.ok) klog::warn("download", "install failed and undone: {}", o.why);
     o.unsigned_content = !o.ok && o.why.contains("not signed by Nintendo");
     o.compressed_content = o.unsigned_content && inst.stopped_at_compressed();
+    return o;
+}
+
+std::string placed_book_file()
+{
+    return paths::data_dir() + "/placed.json";
+}
+
+std::vector<lantern_app::PlaceFile> place_plan(const download::Job& job)
+{
+    char id[17];
+    std::snprintf(id, sizeof id, "%016llX", (unsigned long long)job.title_id);
+    const std::string title = job.game.empty() ? library::clean_name(job.name) : job.game;
+    return lantern_app::nup_plan(title, id, (int64_t)job.version.value_or(0), job.size, job.place_split);
+}
+
+// On the worker thread.
+Outcome run_place(const download::Job& job, const library::Server& server, const std::shared_ptr<Control>& ctl,
+                  const Hooks& hooks)
+{
+    Outcome o;
+    const auto t_start = std::chrono::steady_clock::now();
+    klog::info("place", "job: {} byte(s), parts {}", job.size, job.place_split ? "over 4 GiB" : "never");
+    if (job.size == 0 || job.sha256.empty()) {
+        klog::warn("place", "no size or checksum from the catalogue (size {}, checksum {})", job.size,
+                   job.sha256.empty() ? "missing" : "present");
+        o.why = "the catalogue gave no size or checksum for this package: read the server again";
+        return o;
+    }
+    const std::vector<lantern_app::PlaceFile> plan = place_plan(job);
+    const std::string                         root = paths::sd_root();
+    // Room for what is still to write (a resume keeps what is there), with 64 MiB to spare.
+    uint64_t have = 0;
+    for (const auto& p : plan) have += std::min(file_size(root + p.path + ".part"), p.size);
+    struct statvfs fs;
+    if (::statvfs(root.c_str(), &fs) == 0) {
+        const uint64_t room = (uint64_t)fs.f_bavail * fs.f_frsize, need = job.size - std::min(have, job.size);
+        klog::debug("place", "SD card: {} byte(s) free, {} to write", room, need);
+        if (room < need + (64ull << 20)) {
+            klog::warn("place", "no room: {} free, {} needed", room, need);
+            o.why = "the SD card has no room for this package: " + std::to_string((need + (64ull << 20) - room) >> 20) +
+                    " MiB more are needed";
+            return o;
+        }
+    }
+    lantern_app::Platform platform;
+    lantern_app::PackageRequest request{ job.url, job.size, job.sha256, {} };
+    auto last = std::chrono::steady_clock::now();
+    const auto got = lantern_app::place_package(platform, server, request, plan, root, &ctl->stop, [&](uint64_t n) {
+        const auto t = std::chrono::steady_clock::now();
+        if (t - last < std::chrono::milliseconds(500) && n < job.size) return;
+        last = t;
+        klog::verbose("place", "progress {} / {} byte(s)", n, job.size);
+        aurore::sync([hooks, n, total = job.size]() { hooks.progress(n, total); });
+    });
+    o.total = job.size;
+    if (got.stopped) {
+        o.paused = ctl->pause.load() && !ctl->cancel.load();
+        o.cancelled = ctl->cancel.load();
+        klog::info("place", "stopped: {}", o.cancelled ? "cancelled" : "paused");
+        if (o.cancelled) lantern_app::drop_parts(plan, root);
+        return o;
+    }
+    if (!got.ok) {
+        o.why = got.why;
+        klog::warn("place", "job failed: {}", o.why);
+        return o;
+    }
+    // Placed and checked: the book, then the older version of the game goes (L-A.1-5).
+    lantern_app::PlacedRecord rec;
+    char id[17];
+    std::snprintf(id, sizeof id, "%016llX", (unsigned long long)job.title_id);
+    rec.app_id = id;
+    rec.version_code = (int64_t)job.version.value_or(0);
+    rec.name = job.game.empty() ? library::clean_name(job.name) : job.game;
+    rec.server_uid = server.uid;
+    rec.size = job.size;
+    for (const auto& f : got.files) rec.files.push_back(f.path);
+    if (const std::string why = lantern_app::commit_placed(placed_book_file(), root, rec); !why.empty()) {
+        // The files are in place: the game is there, only the list is not.
+        klog::warn("place", "placed, but not listed: {}", why);
+        aurore::Logger::warning("downloads: {} placed, but placed.json says nothing of it: {}", job.name, why);
+    }
+    o.ok = true;
+    klog::info("place", "job done in {} ms: {} file(s)",
+               std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t_start).count(),
+               got.files.size());
     return o;
 }
 

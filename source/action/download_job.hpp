@@ -17,6 +17,7 @@
 
 #include "download/queue.hpp"
 #include "install/installer.hpp"
+#include "lantern_app/nup_place.hpp"
 #include "library/servers.hpp"
 
 namespace download_job
@@ -54,5 +55,20 @@ uint64_t file_size(const std::string& path);
 // owns. On the worker thread.
 Outcome run(const download::Job& job, const library::Server& server, const std::vector<download::Job>& snapshot,
             const std::shared_ptr<Control>& ctl, const std::string& fetched, const Hooks& hooks);
+
+// The files a `place` job writes (lantern_app/nup_place): its game's name, id,
+// version and size, in parts when the job says so. The same on every run, so a
+// resume finds its parts.
+std::vector<lantern_app::PlaceFile> place_plan(const download::Job& job);
+
+// Places `job`'s `nup` under /Games/ on the SD card from `server`: its parts
+// fetched (resumed from what a cut left), the SHA-256 of the whole checked,
+// renamed, an older version of the game removed, placed.json written.
+// Progress goes to `hooks.progress`. On the worker thread.
+Outcome run_place(const download::Job& job, const library::Server& server, const std::shared_ptr<Control>& ctl,
+                  const Hooks& hooks);
+
+// The book of what was placed.
+std::string placed_book_file();
 
 }   // namespace download_job

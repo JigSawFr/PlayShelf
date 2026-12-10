@@ -215,6 +215,18 @@ PreferencesTab::PreferencesTab()
         config::get().saves_before_update = on;
         ui::save_config();
     });
+    // Off until turned on: the Catalogue then offers a `nup` as "Download to Games" (action/library_flow).
+    sd_launcher->init("playshelf/downloads/sd_launcher"_i18n, config::get().sd_launcher, [](bool on) {
+        klog::info("prefs", "sd_launcher: {} -> {}", config::get().sd_launcher, on);
+        config::get().sd_launcher = on;
+        ui::save_config();
+    });
+    // On: a `nup` over 4 GiB - 1 is written in parts, as a FAT32 card needs (lantern_app/nup_place).
+    nup_split->init("playshelf/downloads/nup_split"_i18n, config::get().nup_split, [](bool on) {
+        klog::info("prefs", "nup_split: {} -> {}", config::get().nup_split, on);
+        config::get().nup_split = on;
+        ui::save_config();
+    });
     // Off until turned on: this console then gives the homebrew files it
     // holds to the other consoles of the network (SPEC.md 19.4).
     share_files->init("playshelf/downloads/share_files"_i18n, config::get().share_files, [this](bool on) {
@@ -380,7 +392,7 @@ PreferencesTab::PreferencesTab()
     this->list.tiles(tiles, false);
     lines.insert(lines.end(), {
         { "pf_notices_others", "bell" }, { "pf_link_publish", "upload" }, { "pf_agent", "server" }, { "pf_agent_ntp", "globe" }, { "pf_link_conf", "globe" },
-        { "pf_keep_awake", "bolt" }, { "pf_saves_before_update", "save" }, { "pf_share_files", "upload" }, { "pf_compression", "save" }, { "pf_connections", "server" },
+        { "pf_keep_awake", "bolt" }, { "pf_saves_before_update", "save" }, { "pf_sd_launcher", "folder" }, { "pf_nup_split", "list" }, { "pf_share_files", "upload" }, { "pf_compression", "save" }, { "pf_connections", "server" },
         { "pf_prefetch", "folder" }, { "pf_screen_off", "eye" },
         { "pf_titledb", "shelf" }, { "pf_title_sources", "list" }, { "pf_nlib_api", "globe" },
         { "pf_popular_online", "bolt" }, { "pf_atlas_pictures", "globe" }, { "pf_atlas_data", "calendar" }, { "pf_not_interested", "eye" },
@@ -574,6 +586,8 @@ void PreferencesTab::refresh()
     this->show_link_conf();
     keep_awake->setOn(cfg.keep_awake, false);
     saves_before_update->setOn(cfg.saves_before_update, false);
+    sd_launcher->setOn(cfg.sd_launcher, false);
+    nup_split->setOn(cfg.nup_split, false);
     share_files->setOn(cfg.share_files, false);
     compression->setOn(cfg.compression, false);
     this->show_share();

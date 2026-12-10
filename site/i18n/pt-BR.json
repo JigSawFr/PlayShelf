@@ -34,7 +34,7 @@
   "f_catalogue_title": "O catálogo do seu servidor",
   "f_catalogue_text": "Cada jogo como uma capa com o tamanho e os conteúdos adicionais, com busca, ordenação e seções; a página de um jogo instala o jogo base, as atualizações e os conteúdos adicionais, ou “{{app:library/install_all}}” de uma vez.",
   "f_downloads_title": "Downloads que não desistem",
-  "f_downloads_text": "Uma fila instalada pacote por pacote, pausada e retomada, que tenta de novo sozinha a partir de onde parou; até 8 conexões por download, e os próximos pacotes baixados com antecedência.",
+  "f_downloads_text": "Uma fila instalada pacote por pacote, pausada e retomada, que tenta de novo sozinha a partir de onde parou; até 8 conexões por download, e os próximos pacotes baixados com antecedência. Um pacote NUP, para um launcher, é baixado para a pasta Games do cartão SD, verificado e nunca instalado.",
   "f_security_title": "Seguro por padrão",
   "f_security_text": "Somente HTTPS, certificados sempre verificados; um servidor da sua rede com certificado próprio passa a ser confiável depois que você compara a chave dele; senhas lacradas para o console.",
   "f_home_title": "Como estão os seus jogos",

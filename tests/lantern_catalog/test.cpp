@@ -45,6 +45,28 @@ int main()
     CHECK(catalog.items[2].kind == library::Kind::Dlc);
     CHECK(catalog.items[3].kind == library::Kind::Base);   // an unknown type: told by its title id
     CHECK(index.at("a2") == 1 && !index.contains("a4"));
+    CHECK(catalog.items[0].format.empty() && !catalog.items[0].placed());   // a server that says no format
+
+    // A `nup` is placed, never installed; where the same game (id, version, type) is also offered as an
+    // installable package, the `nup` is not listed (SPEC.md Annex B.15).
+    {
+        library::Catalog c2;
+        AppIndex         i2;
+        lantern::App     nsp = app("n1", "0100ABCD00040000", "base", 0, "/files/n1.nsp");
+        nsp.format = "nsp";
+        lantern::App twin = app("n2", "0100ABCD00040000", "base", 0, "/files/n2.nup");
+        twin.format = "nup";
+        lantern::App alone = app("n3", "0100ABCD00050000", "base", 0, "/files/n3.nup");
+        alone.format = "nup";
+        lantern::App newer = app("n4", "0100ABCD00040000", "base", 65536, "/files/n4.nup");   // another version: not a twin
+        newer.format = "nup";
+        const std::vector<lantern::App> two = { nsp, twin, alone, newer };
+        add_apps(c2, i2, two, "https://shelf.example.org");
+        CHECK(c2.items.size() == 3 && !i2.contains("n2"));
+        CHECK(c2.items[0].format == "nsp" && !c2.items[0].placed());
+        CHECK(c2.items[1].format == "nup" && c2.items[1].placed() && i2.at("n3") == 1);
+        CHECK(c2.items[2].placed() && c2.items[2].version == 65536);
+    }
 
     lantern::Section s;
     s.id = "new";
